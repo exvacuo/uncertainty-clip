@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--data-dir", type=Path, default=Path("data/coco"))
 parser.add_argument("--output", type=Path, default=Path("data/openclip"))
 parser.add_argument("--validation-size", type=int, default=1000)
+parser.add_argument("--extra-train-csv", type=Path,
+                    help="Append image-caption pairs with paths relative to this manifest")
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 
@@ -32,6 +34,7 @@ for source in ("train", "val"):
                   "test": images[args.validation_size:]}
 
     for split, selected in splits.items():
+        count = len(selected)
         with (args.output / f"{split}.csv").open("w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
             writer.writerow(["filepath", "title"])
@@ -42,7 +45,15 @@ for source in ("train", "val"):
                 # One fixed caption per image avoids repeated images in a training batch.
                 caption = random.Random(f"42:0:{image['id']}").choice(captions[image["id"]])
                 writer.writerow([str(path.resolve()), caption])
-        print(f"Saved {len(selected)} images to {args.output / f'{split}.csv'}")
+            if split == "train" and args.extra_train_csv:
+                with args.extra_train_csv.open(newline="", encoding="utf-8") as extra:
+                    for row in csv.DictReader(extra):
+                        path = args.extra_train_csv.parent / row["filepath"]
+                        if not path.is_file():
+                            raise FileNotFoundError(path)
+                        writer.writerow([str(path.resolve()), row["title"]])
+                        count += 1
+        print(f"Saved {count} images to {args.output / f'{split}.csv'}")
 
 # Remove the obsolete split when regenerating an existing preparation directory.
 (args.output / "calibration.csv").unlink(missing_ok=True)
