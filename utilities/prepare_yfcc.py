@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
+from functools import partial
 import hashlib
 import html
 import io
@@ -83,7 +84,7 @@ def candidates(excluded, seed, range_count):
     return rows
 
 
-def download(candidate):
+def download(candidate, max_size=None):
     try:
         with urlopen(candidate[2], timeout=10) as response:
             if response.headers.get_content_type() != "image/jpeg":
@@ -95,6 +96,12 @@ def download(candidate):
             if min(image.size) < 96:
                 return None
             image.load()
+            if max_size:
+                image = image.convert("RGB")
+                image.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+                output = io.BytesIO()
+                image.save(output, format="JPEG", quality=85)
+                payload = output.getvalue()
         return payload
     except (OSError, ValueError, Image.DecompressionBombError):
         return None
@@ -108,9 +115,12 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int, default=24)
     parser.add_argument("--metadata-ranges", type=int, default=12)
+    parser.add_argument("--max-image-size", type=int, help="Resize long edge to this size before storing")
     args = parser.parse_args()
     if args.count < 1 or args.workers < 1 or not 1 <= args.metadata_ranges <= 100:
         parser.error("count and workers must be positive; use 1–100 metadata ranges")
+    if args.max_image_size is not None and args.max_image_size < 224:
+        parser.error("maximum image size must be at least 224")
 
     rows = candidates(coco_photo_ids(args.coco_archive), args.seed, args.metadata_ranges)
     print(f"Selected {len(rows):,} candidate photos", flush=True)
@@ -124,7 +134,8 @@ def main():
         writer.writerow(["filepath", "title", "photo_id", "source_url", "license_url"])
         for offset in range(0, len(rows), 256):
             batch = rows[offset:offset + 256]
-            for (photo_id, caption, _, page, license_url), payload in zip(batch, pool.map(download, batch)):
+            fetch = partial(download, max_size=args.max_image_size)
+            for (photo_id, caption, _, page, license_url), payload in zip(batch, pool.map(fetch, batch)):
                 if payload is None:
                     continue
                 digest = hashlib.sha256(payload).digest()
