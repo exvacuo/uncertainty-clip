@@ -45,7 +45,7 @@ case "${1:?Choose an OpenCLIP experiment}" in
             data_args+=(--extra-train-csv "$work/yfcc/manifest.csv")
         fi
         ;;
-    rn50-openai|rn50-coco-control|rn50-yfcc50k|rn50-yfcc500k)
+    rn50-openai|rn50-yfcc15m-reference|rn50-coco-control|rn50-yfcc50k|rn50-yfcc500k)
         model=RN50
         name="$1-seed42"
         epochs=15
@@ -60,6 +60,9 @@ tar -xf "$root/coco2017.tar" -C "$work/coco"
 case "$1" in
     rn50-openai)
         run_openclip --model RN50 --name "$name" --pretrained openai
+        ;;
+    rn50-yfcc15m-reference)
+        run_openclip --model RN50-quickgelu --name "$name" --pretrained yfcc15m
         ;;
     rn50-coco-control|rn50-yfcc50k|rn50-yfcc500k)
         pretrain="$name-pretrain"
