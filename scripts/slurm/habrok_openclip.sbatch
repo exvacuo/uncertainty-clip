@@ -55,7 +55,7 @@ esac
 
 mkdir -p "$work/coco"
 tar -xf "$root/coco2017.tar" -C "$work/coco"
-"$python" utilities/prepare_data.py "${data_args[@]}"
+"$python" scripts/data/setup_coco.py --skip-download "${data_args[@]}"
 
 case "$1" in
     rn50-openai)

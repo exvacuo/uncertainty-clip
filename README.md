@@ -1,263 +1,155 @@
-# Uncertainty Quantification with CLIP
+# Uncertainty estimation with CLIP
 
-This project investigates uncertainty quantification in Contrastive Language–Image Pre-training (CLIP) models.
+Train CLIP models with OpenCLIP's native trainer and study uncertainty across
+independent models and stochastic predictions. Project code handles dataset
+setup and experiment launching; OpenCLIP supplies models, preprocessing,
+tokenization, loss, optimization, evaluation and checkpoints.
 
-The objective is to train multiple CLIP models and explore different approaches to estimating uncertainty, including deep ensembles, Monte Carlo (MC) Dropout, and methods based on the variability and distribution of learned representations.
+The current launcher trains **three zero-dropout ViT-B/32 models**, with seeds
+42, 43 and 44. The intended setup of two standard models and one MC-dropout
+model is not implemented yet. ImageNet setup is a placeholder.
 
-The implementation uses OpenCLIP 3.2.0 and PyTorch 2.8.0 for model training and evaluation.
+## Setup
 
-## 1. Model Architecture
-
-The experiments use the CLIP ViT-B/32 architecture, consisting of:
-
-- **Image encoder:** Vision Transformer with 12 layers.
-- **Text encoder:** Transformer with 12 layers.
-- **Embedding dimension:** 512 for both image and text representations.
-- **Initialization:** Random initialization (no pretrained weights).
-- **Training:** All model parameters are trainable.
-
-Both encoders produce L2-normalized embeddings in a shared representation space.
-
-### Model Configurations
-
-Three models are trained independently:
-
-| Model | Random Seed | Dropout | Purpose |
-|---|---:|---|---|
-| CLIP 1 | 42 | None | Deep ensemble |
-| CLIP 2 | 43 | None | Deep ensemble |
-| CLIP 3 | 44 | None | Deep ensemble |
-
-The first three models have identical architectures and training configurations but differ in their random initialization seeds.
-
-Together, they form a deep ensemble, allowing uncertainty to be investigated through differences in their predictions and learned representations.
-
-The launcher trains only these three models, without patch, attention or MLP dropout.
-A separate patch-dropout experiment is deferred.
-
-## 2. Dataset
-
-Training uses the COCO 2017 dataset.
-
-The dataset is divided as follows:
-
-| Split | Images | Purpose |
-|---|---:|---|
-| Training | 118,287 | Model optimization |
-| Validation | 1,000 | Validation and manual checkpoint selection |
-| Test | 4,000 | Reserved for final evaluation |
-
-The original COCO validation set contains 5,000 images and is divided into validation and test subsets using random seed 42.
-
-Each image is associated with one fixed caption selected during dataset preparation.
-
-### Data Preparation
-
-Download the COCO dataset using:
-
-```bash
-uv run utilities/download_coco.py
-```
-
-Prepare the dataset:
-
-```bash
-uv run utilities/prepare_data.py
-```
-
-This generates three CSV files (`train.csv`, `validation.csv`, and `test.csv`) in:
-
-```text
-data/openclip/
-```
-
-The generated files contain the image paths and corresponding captions for each split.
-
-### Preprocessing
-
-Training images undergo:
-
-- Random resized cropping to 224 × 224.
-- Bicubic interpolation.
-- RGB conversion.
-- CLIP image normalization.
-
-Validation images undergo resizing followed by a 224 × 224 center crop.
-
-Text is tokenized using OpenCLIP’s BPE tokenizer with a maximum context length of 77 tokens.
-
-## 3. Training Configuration
-
-All three runs call our `uncertainty_clip.train` wrapper, which passes the shared training configuration to OpenCLIP's official trainer. Each run uses a different random seed.
-
-| Parameter | Value |
-|---|---|
-| Architecture | ViT-B/32 |
-| Initialization | Random |
-| Dataset | COCO 2017 |
-| Batch size | 128 |
-| Optimizer | AdamW |
-| Learning rate | 5 × 10⁻⁴ |
-| Weight decay | 0.2 |
-| LR scheduler | Linear warmup + cosine decay |
-| Warmup | 20 optimizer steps |
-| Maximum epochs | 100 |
-| Gradient clipping | 1.0 |
-| Mixed precision | CUDA AMP |
-| Early stopping | None; runs to the requested epoch limit |
-| Checkpoints | Every epoch and latest; manual selection using validation |
-
-### Training Objective
-
-Models are optimized using the symmetric CLIP contrastive loss.
-
-The objective combines:
-
-- Image-to-text contrastive cross-entropy.
-- Text-to-image contrastive cross-entropy.
-
-In-batch negatives are used during training.
-
-### Validation and Checkpoints
-
-OpenCLIP evaluates validation after each epoch and records retrieval Recall@1, @5 and @10 in both directions, plus validation loss. It saves numbered epoch checkpoints and `epoch_latest.pt`. Select a checkpoint manually using validation before evaluating on test data. There is no custom early stopping or automatic best-checkpoint selection.
-
-The stock CSV training loader shuffles data and drops the incomplete final batch. At batch size 128, it uses 118,272 of 118,287 training pairs each epoch; the omitted pairs can differ across epochs.
-
-## 4. Running the Experiments
-
-### Installation
-
-Install the project dependencies using:
+Requires Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync --locked
 ```
 
-### Training the Three Models Without Dropout
+This installs the package from `src/` in editable mode. Dependencies are locked;
+the training implementation uses OpenCLIP 3.2.0 and PyTorch 2.8.0. Default training
+requires CUDA; the tests run on CPU with tiny local fixtures.
 
-To train all three ensemble members:
+## Project structure
+
+```text
+src/uncertainty_clip/
+  train.py                 Thin entry point for OpenCLIP's native trainer
+scripts/
+  train_models.py          Sequential three-model launcher
+  data/
+    setup_coco.py          Download, extract and prepare COCO
+    setup_yfcc15m.py        Download images and prepare original-caption YFCC
+    setup_imagenet.py       Placeholder only
+    README.md              Dataset options, sources and recovery
+  slurm/                   Cluster launchers
+tests/                    Data setup, packaging and training/resume checks
+docs/                     Training guide and research notes
+data/                     Local datasets and manifests; gitignored
+runs/                     Checkpoints and logs; gitignored
+```
+
+Run the commands below from the repository root. Package imports also work
+outside it, but relative data and output paths resolve from the working directory.
+
+## Dataset setup
+
+Each supported dataset has one setup command:
+
+```bash
+uv run python scripts/data/setup_coco.py
+uv run python scripts/data/setup_yfcc15m.py
+```
+
+COCO setup downloads the official 2017 images and caption annotations. YFCC setup
+uses a pinned metadata snapshot from Hugging Face and downloads available images
+from Flickr, retaining original captions and source/license URLs. The metadata
+mirror and surviving downloads do not guarantee the complete original 15M subset;
+the output report records the actual recovered counts.
+
+```text
+data/
+  coco/
+    images/
+    annotations/
+    manifests/{train,validation,test}.csv
+  yfcc15m/
+    images/
+    manifests/train.csv
+    manifests/train.json
+```
+
+Use `--dry-run` to inspect setup without downloading or writing files. Use
+`--skip-download` to prepare existing assets without network access. For a small
+YFCC pipeline check, add `--count 1000`; this selects a successful prefix, not a
+random sample. `--data-dir` changes the dataset root.
+
+Manifests use absolute image paths by default. Regenerate them after moving
+assets; moving an old CSV does not fix its paths. See the
+[data setup guide](scripts/data/README.md) for all options and cluster usage.
+
+## Training
+
+Train one randomly initialized model on the prepared COCO manifests:
+
+```bash
+uv run python -m uncertainty_clip.train --name baseline-42 --seed 42
+```
+
+Train all three independent baseline models:
 
 ```bash
 uv run python scripts/train_models.py --epochs 100
 ```
 
-Prepare the dataset first using the commands above. The Python script then calls our training wrapper three times sequentially, using seeds 42, 43 and 44. The wrapper invokes the official OpenCLIP trainer. No dropout run is launched. Additional arguments are forwarded to OpenCLIP; keep the model, seed, run name and dropout settings unchanged for this ensemble.
+The single-model default is three epochs; the ensemble launcher defaults to 100
+and resumes each member from its latest checkpoint. Additional arguments are
+forwarded to OpenCLIP, including `--model RN50` or `--model ViT-B-16`. No pretrained
+weights are requested unless supplied explicitly.
 
-Training outputs are stored in:
-
-```text
-runs/openclip-suite/
-```
-
-OpenCLIP resumes each run from its latest checkpoint when the same command is repeated. To move computers, copy the run directory (including optimizer checkpoints), use matching dependencies and training flags, regenerate CSV paths, and set `CLIP_LOGS` to the copied suite directory. Use a new directory for different training settings. The earlier custom suite and its checkpoints remain separate and require their original code to resume.
-
-### Training a Single Model
-
-Individual training runs can be launched using:
+To train on YFCC while using COCO for held-out retrieval evaluation:
 
 ```bash
-uv run python -m uncertainty_clip.train
+uv run python -m uncertainty_clip.train \
+  --train-data data/yfcc15m/manifests/train.csv \
+  --val-data data/coco/manifests/validation.csv \
+  --name yfcc-baseline-42 --seed 42
 ```
 
-The default single-model configuration uses ViT-B/32 with random initialization and three epochs.
+This is cross-dataset evaluation. Use an appropriate disjoint validation set for
+the intended experiment, and exclude overlap before relying on its results.
 
-To override the number of epochs:
+Defaults include batch size 128, AdamW, learning rate `5e-4`, weight decay `0.2`,
+20 optimizer warmup steps, cosine scheduling and CUDA AMP. These are starting
+settings, not a validated full-YFCC training recipe. Measure throughput and
+memory on the intended GPU before choosing the full experiment budget.
+
+## Evaluation and outputs
+
+The default COCO protocol uses all 118,287 train2017 images for training, and
+splits val2017 into 1,000 validation and 4,000 test images with seed 42. Each image
+has one fixed caption. This is a custom split, not the Karpathy or all-caption
+COCO retrieval benchmark.
+
+OpenCLIP records validation loss and bidirectional retrieval Recall@1, @5 and
+@10. It saves epoch checkpoints and `epoch_latest.pt`; choose a checkpoint using
+validation before final test evaluation. There is no custom early stopping or
+automatic best-checkpoint selection.
+
+Single-model outputs default to `runs/<name>/`; ensemble outputs go to
+`runs/openclip-suite/baseline-<seed>/`. Resume a single run with `--resume latest`
+and the same run name/settings. Checkpoints from the older custom or Hugging Face
+training implementations require their corresponding code.
+
+See the [training guide](docs/training.md) for detailed commands and TensorBoard.
+
+## Uncertainty work remaining
+
+MC dropout requires training the third model with a specified dropout placement
+and rate, then running repeated inference with dropout active and gradients off.
+Repeated prediction and ensemble aggregation are not implemented. For RN50,
+BatchNorm must remain in evaluation mode during stochastic inference. Patch
+dropout and attention/feature dropout are different experiment choices.
+
+## Verification
 
 ```bash
-uv run python -m uncertainty_clip.train --epochs 5 --name five-epochs
+uv run python -m unittest discover -s tests -v
 ```
 
-To resume training from the latest checkpoint:
+Tests exercise dataset setup with local fixtures, cached reruns, failure
+preservation, package imports, and real OpenCLIP training, validation and resume.
+They do not download full datasets or establish GPU throughput or convergence.
 
-```bash
-uv run python -m uncertainty_clip.train --resume latest
-```
-
-## 5. Training Time Estimation
-
-An initial timing experiment was performed on a local GPU.
-
-The measured training time was approximately:
-
-**5 minutes and 12 seconds per epoch.**
-
-Based on this measurement:
-
-| Configuration | Estimated Training Time |
-|---|---|
-| 1 epoch | 5 min 12 s |
-| 100 epochs (one model) | 8 h 40 min |
-| 100 epochs (three models) | 26 h |
-
-These estimates assume sequential execution and the same approximate epoch duration.
-
-The actual total runtime may differ due to validation, checkpoint saving, and other overhead.
-
-These runs have no early stopping; they train to the requested epoch limit.
-
-## 6. Validation and Evaluation
-
-Model selection is based on retrieval performance on the validation subset.
-
-The evaluation metrics include:
-
-- Recall@1
-- Recall@5
-- Recall@10
-
-Metrics are calculated for both image-to-text and text-to-image retrieval.
-
-Epoch checkpoints are retained; select a checkpoint using validation before final test evaluation.
-
-The test dataset remains separate from training and checkpoint selection and is reserved for final evaluation.
-
-## 7. Uncertainty Quantification
-
-The next stage of the project involves investigating uncertainty quantification methods using the trained CLIP models and their learned representations.
-
-The following approaches are being considered.
-
-### 7.1. Deep Ensembles
-
-The three independently initialized CLIP models can be used to investigate uncertainty through differences between their predictions or representations.
-
-Potential analyses include:
-
-- Variability between model predictions.
-- Variability in image and text embeddings.
-- Agreement and disagreement between ensemble members.
-
-### 7.2. Monte Carlo Dropout
-
-A future separate model could use OpenCLIP’s native image patch dropout with probability 0.1. The training launcher does not include this experiment.
-
-By enabling only the image patch-dropout module during inference and performing multiple forward passes, it is possible to obtain a distribution of predictions or embeddings from a single trained model.
-
-Potential analyses include:
-
-- Variability across stochastic forward passes.
-- Predictive uncertainty.
-- Embedding variability.
-
-OpenCLIP’s patch-dropout module can be enabled for stochastic image embeddings. Text embeddings remain deterministic. Repeated-sampling and aggregation procedures remain to be implemented.
-
-### 7.3. Feature-Based Uncertainty
-
-Additional uncertainty estimation methods will be investigated using CLIP’s learned feature representations.
-
-In particular:
-
-**Feature variability**
-
-Analyze variations in image and text embeddings across different ensemble members or stochastic forward passes.
-
-**Mahalanobis distance**
-
-Investigate uncertainty estimation using the distance between feature representations and reference feature distributions, taking feature covariance into account.
-
-**KL divergence**
-
-Explore the use of Kullback–Leibler divergence to quantify differences between suitable probability distributions derived from model outputs or representations.
-
-The precise definitions of the distributions, uncertainty scores, and evaluation procedures remain to be determined.
+Training reference: [OpenCLIP 3.2.0](https://github.com/mlfoundations/open_clip/tree/v3.2.0).

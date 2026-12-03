@@ -40,8 +40,8 @@ class OfficialTrainingTests(unittest.TestCase):
             csv_dir = root / "csv"
             csv_dir.mkdir()
             (csv_dir / "calibration.csv").write_text("obsolete split")
-            prepare = Path(__file__).resolve().parents[1] / "utilities" / "prepare_data.py"
-            command = [sys.executable, str(prepare), "--data-dir", str(data), "--output", str(csv_dir),
+            prepare = Path(__file__).resolve().parents[1] / "scripts" / "data" / "setup_coco.py"
+            command = [sys.executable, str(prepare), "--skip-download", "--data-dir", str(data), "--output", str(csv_dir),
                        "--validation-size", "2"]
             subprocess.run(command, check=True)
             self.assertFalse((csv_dir / "calibration.csv").exists())

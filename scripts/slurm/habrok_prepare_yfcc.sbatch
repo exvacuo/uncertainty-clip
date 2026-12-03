@@ -26,9 +26,9 @@ if [[ -s "$archive" ]]; then
     exit 0
 fi
 
-.venv/bin/python -u utilities/prepare_yfcc.py \
-    --coco-archive "$root/coco2017.tar" --output "$work" \
-    --count "$count" --metadata-ranges 80 --workers 32 ${options[@]+"${options[@]}"}
+.venv/bin/python -u scripts/data/setup_yfcc15m.py \
+    --coco-archive "$root/coco2017.tar" --data-dir "$work" --output "$work/manifest.csv" --relative-paths \
+    --count "$count" --workers 32 ${options[@]+"${options[@]}"}
 temporary="$archive.$SLURM_JOB_ID.part"
 trap 'rm -f -- "$temporary"' EXIT
 tar -cf "$temporary" -C "$work" manifest.csv images

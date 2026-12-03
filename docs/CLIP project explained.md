@@ -1,3 +1,8 @@
+> Historical design note from the original custom implementation. For the
+> current OpenCLIP implementation and source layout, see [README](../README.md)
+> and [the training guide](training.md). The paths in the historical file table
+> below describe that earlier implementation.
+
 ---
 title: CLIP project explained
 aliases:

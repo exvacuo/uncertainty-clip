@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
 [project]
 name = "uncertainty-clip"
 version = "0.1.0"
@@ -6,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "open-clip-torch[training]==3.2.0",
+    "huggingface-hub>=0.25",
     "torch==2.8.0",
     "torchvision==0.23.0",
     "pillow>=11,<12",
@@ -13,5 +18,5 @@ dependencies = [
     "tensorboard>=2.21.0",
 ]
 
-[tool.uv]
-package = false
+[tool.hatch.build.targets.wheel]
+packages = ["src/uncertainty_clip"]

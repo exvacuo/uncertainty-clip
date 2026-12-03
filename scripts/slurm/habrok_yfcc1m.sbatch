@@ -15,7 +15,7 @@ python="$SLURM_SUBMIT_DIR/.venv/bin/python"
 mkdir -p "$work/coco" "$work/yfcc"
 tar -xf "$root/coco2017.tar" -C "$work/coco"
 tar -xf "$root/yfcc1m.tar" -C "$work/yfcc"
-"$python" utilities/prepare_data.py --data-dir "$work/coco" --output "$work/csv"
+"$python" scripts/data/setup_coco.py --skip-download --data-dir "$work/coco" --output "$work/csv"
 cd "$work/yfcc"
 export OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
 srun --chdir="$work/yfcc" "$python" -u -m open_clip_train.main \

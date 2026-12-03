@@ -4,9 +4,15 @@ For the three ensemble members without dropout, run from the repository root:
 
 ```bash
 uv sync --locked
-uv run utilities/prepare_data.py
+uv run python scripts/data/setup_coco.py --skip-download
 uv run python scripts/train_models.py --epochs 100
 ```
+
+The example above assumes images and annotations already exist. For first-time
+setup, omit `--skip-download`.
+
+`uv sync --locked` installs the package from `src/` in editable mode.
+Use the installed environment for cluster jobs too.
 
 The suite calls `uncertainty_clip.train` for each member; that wrapper supplies
 the shared settings to OpenCLIP's official trainer. It runs ViT-B/32
@@ -18,7 +24,8 @@ each member toward 100 total epochs. Use a new `CLIP_LOGS` directory when
 changing training settings. Additional CLI flags are passed to OpenCLIP;
 keep the model, seed, run name and dropout settings unchanged for this ensemble.
 
-Download COCO first if needed (`uv run utilities/download_coco.py`). Regenerate
+For first-time setup, run `uv run python scripts/data/setup_coco.py` to download
+and prepare everything. Regenerate
 the CSVs on the workstation because their image paths are absolute. Check CUDA
 before starting:
 
@@ -32,11 +39,12 @@ still need validation.
 
 For individual runs, preparation and training use:
 
-- `utilities/prepare_data.py` prepares COCO as CSV files before training.
-- `uncertainty_clip/train.py` passes those files to OpenCLIP's official trainer.
+- `scripts/data/setup_coco.py` downloads COCO and prepares its CSVs;
+  `--skip-download` uses existing assets.
+- `src/uncertainty_clip/train.py` passes those files to OpenCLIP's official trainer.
 
 ```bash
-uv run utilities/prepare_data.py
+uv run python scripts/data/setup_coco.py --skip-download
 uv run python -m uncertainty_clip.train
 ```
 
@@ -46,7 +54,7 @@ It writes one fixed caption per image. CSV paths are absolute, so re-run
 preparation after moving the dataset. For another location:
 
 ```bash
-uv run utilities/prepare_data.py --data-dir /scratch/coco --output data/openclip
+uv run python scripts/data/setup_coco.py --skip-download --data-dir /scratch/coco --output data/coco/manifests
 ```
 
 OpenCLIP supplies the model, image preprocessing, tokenizer, loss, optimizer,
@@ -71,7 +79,7 @@ To evaluate using OpenCLIP directly:
 ```bash
 uv run python -m open_clip_train.main \
   --model ViT-B-32 --pretrained runs/vit-b32/checkpoints/epoch_3.pt \
-  --val-data data/openclip/validation.csv --dataset-type csv --csv-separator ','
+  --val-data data/coco/manifests/validation.csv --dataset-type csv --csv-separator ','
 ```
 
 For RN50 or ViT-B/16, use the matching model flag. Evaluation uses the single
