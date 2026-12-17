@@ -88,9 +88,28 @@ class YfccSetupTests(unittest.TestCase):
                                          filename="yfcc15m.csv", local_dir=destination.parent)
 
     def test_dry_run_does_not_create_files_or_download(self):
-        with patch.object(yfcc_setup, "fetch_metadata", side_effect=AssertionError("No download")):
-            self.assertEqual(yfcc_setup.main(["--data-dir", str(self.data), "--dry-run"]), 0)
+        output = self.root / "manifests"
+        with patch.object(yfcc_setup, "fetch_metadata", side_effect=AssertionError("No download")), \
+                patch.object(yfcc_setup, "urlopen", side_effect=AssertionError("No download")):
+            self.assertEqual(yfcc_setup.main(["--data-dir", str(self.data), "--dry-run",
+                                              "--manifest-dir", str(output)]), 0)
         self.assertFalse(self.data.exists())
+        self.assertFalse(output.exists())
+
+    def test_custom_manifest_directory(self):
+        output = self.root / "manifests"
+        with patch.object(yfcc_setup, "urlopen", side_effect=lambda *a, **k: io.BytesIO(self.payload)):
+            self.assertEqual(self.run_setup("--manifest-dir", str(output)), 0)
+        with (output / "train.csv").open(newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(json.loads((output / "train.json").read_text())["accepted"], 2)
+        self.assertFalse((self.data / "manifests").exists())
+
+    def test_manifest_flags_are_mutually_exclusive(self):
+        with self.assertRaises(SystemExit) as error:
+            self.run_setup("--dry-run", "--manifest-dir", "new", "--output", "old.csv")
+        self.assertEqual(error.exception.code, 2)
 
 
 if __name__ == "__main__":

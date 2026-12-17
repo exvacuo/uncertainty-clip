@@ -3,6 +3,7 @@
 
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import json
 import random
@@ -132,29 +133,39 @@ def prepare_manifests(data_dir, output, validation_size=1000,
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
                         help="COCO root (default: <repository>/data/coco)")
-    parser.add_argument("--output", type=Path,
-                        help="Manifest directory (default: <data-dir>/manifests)")
-    parser.add_argument("--split", choices=("train", "val", "all"), default="all",
-                        help="Source split to set up; val produces validation.csv and test.csv")
+    destinations = parser.add_mutually_exclusive_group()
+    destinations.add_argument("--manifest-dir", type=Path, metavar="DIRECTORY",
+                              help="Manifest directory; defaults to <data-dir>/manifests")
+    destinations.add_argument("--output", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--workers", type=int, default=4,
+                        help="Concurrent archive downloads and extraction workers")
+    parser.add_argument("--split", choices=("train", "validation", "val", "all"), default="all",
+                        help="Source split; validation (alias val) produces validation.csv and test.csv")
     parser.add_argument("--validation-size", type=int, default=1000)
     parser.add_argument("--extra-train-csv", type=Path,
-                        help="Append pairs with paths relative to this manifest; use a separate --output for mixed data")
+                        help="Append pairs with paths relative to this manifest; use a separate --manifest-dir for mixed data")
     parser.add_argument("--skip-download", action="store_true",
-                        help="Prepare from existing images/annotations without network access")
+                        help="Use existing local data without network access")
     parser.add_argument("--keep-archives", action="store_true",
                         help="Keep successfully extracted ZIPs")
     parser.add_argument("--dry-run", action="store_true",
-                        help="Print downloads and manifest destinations without changing files")
+                        help="Show plan without network access or file changes")
     args = parser.parse_args(arguments)
     if args.validation_size < 1:
         parser.error("validation size must be positive")
+    if args.workers < 1:
+        parser.error("workers must be positive")
+    if args.split == "validation":
+        args.split = "val"
     if args.extra_train_csv and args.split == "val":
         parser.error("--extra-train-csv requires --split train or all")
     data_dir = args.data_dir.expanduser().resolve()
-    output = args.output.expanduser().resolve() if args.output else data_dir / "manifests"
+    manifest_dir = args.manifest_dir or args.output
+    output = manifest_dir.expanduser().resolve() if manifest_dir else data_dir / "manifests"
     sources = ("train", "val") if args.split == "all" else (args.split,)
     downloads = [
         (f"{BASE_URL}/annotations/annotations_trainval2017.zip", None),
@@ -174,8 +185,11 @@ def main(arguments=None):
         parser.error("curl is required for downloading; use --skip-download for existing data")
     try:
         if not args.skip_download:
-            for url, split in downloads:
-                prepare_archive(url, data_dir, split, args.keep_archives)
+            with ThreadPoolExecutor(max_workers=args.workers) as pool:
+                futures = [pool.submit(prepare_archive, url, data_dir, split, args.keep_archives)
+                           for url, split in downloads]
+                for future in futures:
+                    future.result()
         prepare_manifests(data_dir, output, args.validation_size, sources,
                           args.extra_train_csv.expanduser().resolve() if args.extra_train_csv else None)
     except KeyboardInterrupt:
@@ -183,7 +197,7 @@ def main(arguments=None):
         return 130
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, subprocess.CalledProcessError) as error:
         print(f"COCO setup failed: {error}", file=sys.stderr)
-        print("Downloaded assets and existing manifests were retained. See scripts/data/README.md for recovery.", file=sys.stderr)
+        print("Downloaded assets and existing manifests were retained. See --help for retry and --skip-download options.", file=sys.stderr)
         return 1
     print(f"COCO ready; manifests in {output}", flush=True)
     return 0

@@ -1,0 +1,32 @@
+{
+  "checked_on": "2026-12-04",
+  "local_storage_budget_gb": 100,
+  "units": "Decimal GB; one GB is 1000000000 bytes",
+  "collections": [
+    {
+      "name": "CC3M",
+      "training_images": 2905954,
+      "archive_bytes": 280950159360,
+      "archive_scope": "576 training and 16 validation TARs",
+      "source": "https://huggingface.co/datasets/pixparse/cc3m-wds",
+      "revision": "46f3d69f840e59d77d52e8decfe5baec97e94c7f"
+    },
+    {
+      "name": "CC12M",
+      "training_images": 10968539,
+      "archive_bytes": 1182794567680,
+      "archive_scope": "2176 training TARs",
+      "source": "https://huggingface.co/datasets/pixparse/cc12m-wds",
+      "revision": "796118f2eabdb9984f23f7f15d1e74d388612fc6"
+    },
+    {
+      "name": "YFCC original",
+      "training_images": 14808859,
+      "archive_bytes": 1916681339546,
+      "archive_scope": "4094 original-image ZIPs, including published validation chunks; excludes separate metadata",
+      "source": "https://huggingface.co/datasets/dalle-mini/YFCC100M_OpenAI_subset",
+      "revision": "986e65392adb1f3bdab07c25ed9a23cb83a0b354"
+    }
+  ],
+  "caution": "Counts describe the published hosted releases, not full-corpus counts verified by decoding every record. Different source resolutions and formats prevent a direct image-quality comparison from byte sizes. Streaming does not require storing these totals locally."
+}

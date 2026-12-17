@@ -1,0 +1,144 @@
+{
+  "checked_date": "2026-12-12",
+  "checked_at_utc": "2026-12-12T11:13:30.218194+00:00",
+  "method": "Hugging Face repository API sizes and LFS SHA256 metadata; bounded HTTP Range inspection of first sample only. No full-shard download or integrity scan.",
+  "sources": [
+    {
+      "repo_id": "pixparse/cc12m-wds",
+      "revision": "796118f2eabdb9984f23f7f15d1e74d388612fc6",
+      "metadata_url": "https://huggingface.co/api/datasets/pixparse/cc12m-wds?blobs=true",
+      "dataset_url": "https://huggingface.co/datasets/pixparse/cc12m-wds",
+      "repository_file_count": 2180,
+      "tar_count": 2176,
+      "tar_bytes": 1182794567680,
+      "first_tar": "cc12m-train-0000.tar",
+      "last_tar": "cc12m-train-2175.tar",
+      "publisher_sample_count": 10968539,
+      "sample_count_metadata_url": "https://huggingface.co/datasets/pixparse/cc12m-wds/resolve/796118f2eabdb9984f23f7f15d1e74d388612fc6/_info.json",
+      "shard_length_entries": 2176,
+      "summed_shard_lengths": 10968539,
+      "shard_count_matches_info": true
+    },
+    {
+      "repo_id": "PumeTu/General-WebDataset",
+      "revision": "61d9608766ead8472f5b130fdfdc26b488e94472",
+      "metadata_url": "https://huggingface.co/api/datasets/PumeTu/General-WebDataset?blobs=true",
+      "dataset_url": "https://huggingface.co/datasets/PumeTu/General-WebDataset",
+      "repository_file_count": 2180,
+      "tar_count": 2176,
+      "tar_bytes": 1182794567680,
+      "first_tar": "cc12m-train-0000.tar",
+      "last_tar": "cc12m-train-2175.tar"
+    },
+    {
+      "repo_id": "airesearch/General-WebDataset",
+      "revision": "53193cfbd13cb840bf29eca1b80354c979e1a046",
+      "metadata_url": "https://huggingface.co/api/datasets/airesearch/General-WebDataset?blobs=true",
+      "dataset_url": "https://huggingface.co/datasets/airesearch/General-WebDataset",
+      "repository_file_count": 1150,
+      "tar_count": 1146,
+      "tar_bytes": 622661130240,
+      "first_tar": "cc12m-train-0000.tar",
+      "last_tar": "cc12m-train-1145.tar"
+    },
+    {
+      "repo_id": "laion/conceptual-captions-12m-webdataset",
+      "revision": "12cbcaa8bbf2fbda7bc213e611d1a269b48ab5c9",
+      "metadata_url": "https://huggingface.co/api/datasets/laion/conceptual-captions-12m-webdataset?blobs=true",
+      "dataset_url": "https://huggingface.co/datasets/laion/conceptual-captions-12m-webdataset",
+      "repository_file_count": 1102,
+      "tar_count": 1100,
+      "tar_bytes": 1244033466880,
+      "first_tar": "data/00000.tar",
+      "last_tar": "data/01099.tar"
+    }
+  ],
+  "mirror_comparison": {
+    "reference": "pixparse/cc12m-wds",
+    "candidate": "PumeTu/General-WebDataset",
+    "compared_tar_count": 2176,
+    "all_reference_hashes_present": true,
+    "same_filename_set": true,
+    "all_tar_filename_sha256_pairs_equal": true,
+    "scope": "Published repository LFS SHA256 metadata, not hashes recomputed from downloaded TAR bytes."
+  },
+  "pixel_probes": [
+    {
+      "repo_id": "pixparse/cc12m-wds",
+      "revision": "796118f2eabdb9984f23f7f15d1e74d388612fc6",
+      "url": "https://huggingface.co/datasets/pixparse/cc12m-wds/resolve/796118f2eabdb9984f23f7f15d1e74d388612fc6/cc12m-train-0000.tar",
+      "requested_range": "bytes=0-2097151",
+      "scope": "First three TAR members only; capped response range 2 MiB; no shard saved locally.",
+      "http_status": 206,
+      "content_range": "bytes 0-2097151/546058240",
+      "members": [
+        {
+          "name": "000000001.jpg",
+          "size": 31052,
+          "first_eight_bytes_hex": "ffd8ffe000104a46",
+          "jpeg_soi_confirmed": true
+        },
+        {
+          "name": "000000001.json",
+          "size": 522,
+          "json_keys": [
+            "caption",
+            "error_message",
+            "exif",
+            "height",
+            "key",
+            "original_height",
+            "original_width",
+            "status",
+            "url",
+            "width"
+          ]
+        },
+        {
+          "name": "000000001.txt",
+          "size": 224,
+          "utf8_text_decodable": true,
+          "caption_bytes_inspected": 224
+        }
+      ]
+    },
+    {
+      "repo_id": "laion/conceptual-captions-12m-webdataset",
+      "revision": "12cbcaa8bbf2fbda7bc213e611d1a269b48ab5c9",
+      "url": "https://huggingface.co/datasets/laion/conceptual-captions-12m-webdataset/resolve/12cbcaa8bbf2fbda7bc213e611d1a269b48ab5c9/data/00000.tar",
+      "requested_range": "bytes=0-2097151",
+      "scope": "First three TAR members only; capped response range 2 MiB; no shard saved locally.",
+      "http_status": 206,
+      "content_range": "bytes 0-2097151/1102499840",
+      "members": [
+        {
+          "name": "00000000.jpg",
+          "size": 45367,
+          "first_eight_bytes_hex": "ffd8ffe000104a46",
+          "jpeg_soi_confirmed": true
+        },
+        {
+          "name": "00000000.json",
+          "size": 26,
+          "json_keys": [
+            "height",
+            "width"
+          ]
+        },
+        {
+          "name": "00000000.txt",
+          "size": 42,
+          "utf8_text_decodable": true,
+          "caption_bytes_inspected": 42
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Publisher sample count verified only for pixparse; no complete-corpus sample recount.",
+    "First-sample probes establish actual image bytes and compatible fields, not every shard health or sustained throughput.",
+    "No authoritative total sample count or preprocessing description verified for LAION.",
+    "airesearch mirror has fewer TARs than pixparse despite its dataset card copying the full-release description.",
+    "Mirror availability does not establish a blanket image license."
+  ]
+}

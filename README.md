@@ -1,155 +1,161 @@
 # Uncertainty estimation with CLIP
 
-Train CLIP models with OpenCLIP's native trainer and study uncertainty across
-independent models and stochastic predictions. Project code handles dataset
-setup and experiment launching; OpenCLIP supplies models, preprocessing,
-tokenization, loss, optimization, evaluation and checkpoints.
+Study uncertainty in RN50 CLIP using independent models and Monte Carlo dropout.
+OpenCLIP supplies the native model, preprocessing, contrastive loss, optimizer
+and training loop. Project code handles dataset preparation and a small dropout
+adapter. The research goal is uncertainty estimation; large-scale pretraining
+supports that goal.
 
-The current launcher trains **three zero-dropout ViT-B/32 models**, with seeds
-42, 43 and 44. The intended setup of two standard models and one MC-dropout
-model is not implemented yet. ImageNet setup is a placeholder.
+## Current state — 17 December 2026
 
-## Setup
+- **Target:** three RN50 models: two ordinary models and one dropout-trained model.
+- **Data direction:** CC12M alone, stored locally as WebDataset TAR shards on Hábrók.
+  SSH access is restored. The scratch filesystem reports **2.5 T**; the user
+  reports a one-million-file allowance. CC12M preparation is running as Slurm
+  job **35869091** (submitted 17 December), using the versioned setup script.
+- **Completed:** COCO baseline/dropout comparisons, 20-/100-pass MC evaluation,
+  compression sensitivity tests, hosted-streaming checks and workstation benchmarks.
+- **Result:** the current dropout recipe substantially reduces COCO retrieval
+  accuracy. It is experimental and needs a controlled follow-up before full training.
+- **Not completed:** full CC12M/YFCC pretraining, a validated final dropout recipe,
+  RN50 ensemble aggregation, or transferable uncertainty calibration.
+- **Training:** one run per invocation through `python -m uncertainty_clip.train`.
+  The automatic three-baseline launcher has been removed; the final dropout
+  architecture remains under evaluation.
 
-Requires Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+## Research documents
+
+| Document | What it answers |
+| --- | --- |
+| [Dataset comparison](docs/dataset-comparison.md) | Why CC12M; published RN50 results; storage, recipes and measured compute projections |
+| [WebDataset](docs/webdataset.md) | Verified hosted image sources; shards, shuffle buffers and batches; local loading on Hábrók |
+| [MC Dropout](docs/mc-dropout.md) | Theory, published precedents, our exact architecture, results and unresolved causes of degradation |
+| [Project progress](docs/progress.md) | Completed work, findings, decisions, blockers and next steps |
+
+## Setup and layout
+
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync --locked
 ```
 
-This installs the package from `src/` in editable mode. Dependencies are locked;
-the training implementation uses OpenCLIP 3.2.0 and PyTorch 2.8.0. Default training
-requires CUDA; the tests run on CPU with tiny local fixtures.
-
-## Project structure
+Dependencies include OpenCLIP 3.2.0 and PyTorch 2.8.0. The package is installed
+from `src/` in editable mode. Default training uses CUDA; tests use small CPU fixtures.
 
 ```text
-src/uncertainty_clip/
-  train.py                 Thin entry point for OpenCLIP's native trainer
-scripts/
-  train_models.py          Sequential three-model launcher
-  data/
-    setup_coco.py          Download, extract and prepare COCO
-    setup_yfcc15m.py        Download images and prepare original-caption YFCC
-    setup_imagenet.py       Placeholder only
-    README.md              Dataset options, sources and recovery
-  slurm/                   Cluster launchers
-tests/                    Data setup, packaging and training/resume checks
-docs/                     Training guide and research notes
-data/                     Local datasets and manifests; gitignored
-runs/                     Checkpoints and logs; gitignored
+src/uncertainty_clip/     Native trainer adapter, RN50 dropout, image preparation helpers
+scripts/data/            CC12M/COCO/YFCC preparation; ImageNet placeholder
+tests/                  Dataset, packaging, dropout and training/resume checks
+docs/                   Research documents and supporting figures
+data/                   Local datasets and manifests (gitignored)
+runs/                   Experimental evidence and checkpoints (gitignored)
 ```
 
-Run the commands below from the repository root. Package imports also work
-outside it, but relative data and output paths resolve from the working directory.
+## Existing entry points
 
-## Dataset setup
-
-Each supported dataset has one setup command:
+Inspect dataset preparation without downloads:
 
 ```bash
-uv run python scripts/data/setup_coco.py
-uv run python scripts/data/setup_yfcc15m.py
+uv run python scripts/data/setup_coco.py --dry-run
+uv run python scripts/data/setup_yfcc15m.py --dry-run
+uv run python scripts/data/setup_cc12m.py --dry-run
 ```
 
-COCO setup downloads the official 2017 images and caption annotations. YFCC setup
-uses a pinned metadata snapshot from Hugging Face and downloads available images
-from Flickr, retaining original captions and source/license URLs. The metadata
-mirror and surviving downloads do not guarantee the complete original 15M subset;
-the output report records the actual recovered counts.
+COCO, YFCC and CC12M share these options:
 
-```text
-data/
-  coco/
-    images/
-    annotations/
-    manifests/{train,validation,test}.csv
-  yfcc15m/
-    images/
-    manifests/train.csv
-    manifests/train.json
-```
+| Flag | Meaning |
+| --- | --- |
+| `--data-dir PATH` | Dataset root; default `<repository>/data/<dataset>` |
+| `--manifest-dir PATH` | Generated manifests; default `<data-dir>/manifests` |
+| `--workers N` | Download/preparation concurrency; default 4 |
+| `--skip-download` | Use existing local data without network access |
+| `--dry-run` | Show the plan without network access or file changes |
 
-Use `--dry-run` to inspect setup without downloading or writing files. Use
-`--skip-download` to prepare existing assets without network access. For a small
-YFCC pipeline check, add `--count 1000`; this selects a successful prefix, not a
-random sample. `--data-dir` changes the dataset root.
+Dataset-specific flags remain separate: COCO `--split train/validation/all`,
+YFCC `--count`, CC12M `--shards` and `--verify`. Legacy `--output` remains accepted
+for COCO/YFCC, but new commands use `--manifest-dir` consistently as a directory.
+ImageNet remains a placeholder with `--data-dir` and `--dry-run` only.
 
-Manifests use absolute image paths by default. Regenerate them after moving
-assets; moving an old CSV does not fix its paths. See the
-[data setup guide](scripts/data/README.md) for all options and cluster usage.
-
-## Training
-
-Train one randomly initialized model on the prepared COCO manifests:
+CC12M setup downloads the pinned pixparse release directly as TAR shards, with
+resumable transfers and SHA-256 verification. It keeps images/captions packed
+and unchanged. Choose the destination explicitly before running a download:
 
 ```bash
-uv run python -m uncertainty_clip.train --name baseline-42 --seed 42
+uv run python scripts/data/setup_cc12m.py --data-dir /allocated/path/cc12m --workers 8
 ```
 
-Train all three independent baseline models:
+Use `--shards 0 1` for a selected subset, `--workers 4` for download concurrency,
+and `--skip-download --verify` to rehash existing files offline. `source.json`
+records pinned checksums/counts; `manifests/dataset.json` records the verified selection
+and native OpenCLIP arguments. Subset counts come from publisher metadata.
+Completed downloads resume without rehashing unless `--verify` is given; changed
+files are rechecked. The command keeps a 50 GB free-disk reserve by default;
+check your user quota as well as filesystem space. A failed transfer preserves
+partial files and does not publish an incomplete training manifest.
 
-```bash
-uv run python scripts/train_models.py --epochs 100
-```
+COCO setup downloads official images/annotations and writes CSV manifests. The
+older YFCC command recovers loose images from Flickr URLs; it is **not the planned
+CC12M shard workflow**. The earlier YFCC ZIP/compression experiment is no longer
+an active setup command; compression was not validated through matched training.
+ImageNet preparation remains a placeholder.
 
-The single-model default is three epochs; the ensemble launcher defaults to 100
-and resumes each member from its latest checkpoint. Additional arguments are
-forwarded to OpenCLIP, including `--model RN50` or `--model ViT-B-16`. No pretrained
-weights are requested unless supplied explicitly.
-
-To train on YFCC while using COCO for held-out retrieval evaluation:
+Run one model with explicit dataset inputs and native OpenCLIP options:
 
 ```bash
 uv run python -m uncertainty_clip.train \
-  --train-data data/yfcc15m/manifests/train.csv \
+  --train-data data/coco/manifests/train.csv \
   --val-data data/coco/manifests/validation.csv \
-  --name yfcc-baseline-42 --seed 42
+  --name rn50-baseline-42 --seed 42 --epochs 1 --batch-size 128
 ```
 
-This is cross-dataset evaluation. Use an appropriate disjoint validation set for
-the intended experiment, and exclude overlap before relying on its results.
+This is a one-epoch example, not the final CC12M recipe. For prepared CC12M,
+`manifests/dataset.json` contains the exact native WebDataset input arguments.
 
-Defaults include batch size 128, AdamW, learning rate `5e-4`, weight decay `0.2`,
-20 optimizer warmup steps, cosine scheduling and CUDA AMP. These are starting
-settings, not a validated full-YFCC training recipe. Measure throughput and
-memory on the intended GPU before choosing the full experiment budget.
+The adapter accepts native OpenCLIP arguments. `--mc-dropout 0.1` enables the
+current experimental visual dropout recipe, trained from scratch on a single
+GPU/process. It is not a recommendation to launch full pretraining.
 
-## Evaluation and outputs
+Project defaults are only **RN50**, logs under `runs/`, and the CSV column/separator
+conventions. All training settings use native OpenCLIP defaults unless explicitly
+passed: choose epochs, batch, optimizer, warmup and schedule for the experiment.
+Resume is explicit with `--resume latest`; no dataset is selected automatically.
+MC runs require `--name` so their dropout recipe can be saved and checked.
+Use `uv run python -m uncertainty_clip.train --help` for native training options.
 
-The default COCO protocol uses all 118,287 train2017 images for training, and
-splits val2017 into 1,000 validation and 4,000 test images with seed 42. Each image
-has one fixed caption. This is a custom split, not the Karpathy or all-caption
-COCO retrieval benchmark.
+The current COCO setup uses all 118,287 train2017 images and a seeded split of
+val2017 into 1,000 validation/4,000 test images, with one fixed caption per image.
+This differs from standard Karpathy/all-caption retrieval. Historical MC report
+protocols are described separately in the research documents.
 
-OpenCLIP records validation loss and bidirectional retrieval Recall@1, @5 and
-@10. It saves epoch checkpoints and `epoch_latest.pt`; choose a checkpoint using
-validation before final test evaluation. There is no custom early stopping or
-automatic best-checkpoint selection.
+## Hábrók dataset preparation
 
-Single-model outputs default to `runs/<name>/`; ensemble outputs go to
-`runs/openclip-suite/baseline-<seed>/`. Resume a single run with `--resume latest`
-and the same run name/settings. Checkpoints from the older custom or Hugging Face
-training implementations require their corresponding code.
+From the repository root, submit the reproducible CPU-only download job:
 
-See the [training guide](docs/training.md) for detailed commands and TensorBoard.
+```bash
+sbatch scripts/slurm/habrok_prepare_cc12m.sbatch
+```
 
-## Uncertainty work remaining
+It runs the same CC12M command with eight workers, writes to
+`/scratch/$USER/clip/data/cc12m`, and requests four CPUs, 4 GB RAM and a 12-hour
+limit. Set `CLIP_DATA_ROOT` to change the parent dataset directory. No GPU or
+model training is requested. Re-running resumes verified/partial downloads.
 
-MC dropout requires training the third model with a specified dropout placement
-and rate, then running repeated inference with dropout active and gradients off.
-Repeated prediction and ensemble aggregation are not implemented. For RN50,
-BatchNorm must remain in evaluation mode during stochastic inference. Patch
-dropout and attention/feature dropout are different experiment choices.
+The 17 December submission is job **35869091**; its exact script snapshots and
+hashes are retained on Hábrók under `clip/jobs/cc12m-20261217/`. Logs are under
+`clip/records/cc12m-download-20261217/`. Obsolete YFCC subset archives/probe data
+were removed before submission; COCO was retained for evaluation.
 
-## Verification
+## Verification and preserved evidence
 
 ```bash
 uv run python -m unittest discover -s tests -v
 ```
 
-Tests exercise dataset setup with local fixtures, cached reruns, failure
-preservation, package imports, and real OpenCLIP training, validation and resume.
-They do not download full datasets or establish GPU throughput or convergence.
+Obsolete pilot drivers and legacy Slurm launchers were removed on 12 December.
+Their exact pre-cleanup code, tests and documentation are preserved locally in
+`runs/research-archive-20261212/`, with hashes and a tracked-change patch.
+Original reports/checkpoints remain in their existing `runs/` directories.
+These ignored artifacts are local evidence, **not a published backup**.
 
 Training reference: [OpenCLIP 3.2.0](https://github.com/mlfoundations/open_clip/tree/v3.2.0).

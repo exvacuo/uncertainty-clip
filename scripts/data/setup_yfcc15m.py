@@ -189,19 +189,24 @@ def prepare(args, metadata, data_dir, output):
 
 
 def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
+                        help="Dataset root")
     parser.add_argument("--metadata", type=Path, help="Use a local CSV instead of downloading pinned metadata")
-    parser.add_argument("--output", type=Path, help="Training CSV (default: <data-dir>/manifests/train.csv)")
+    destinations = parser.add_mutually_exclusive_group()
+    destinations.add_argument("--manifest-dir", type=Path, metavar="DIRECTORY",
+                              help="Manifest directory; defaults to <data-dir>/manifests")
+    destinations.add_argument("--output", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--count", type=int, help="Stop after this many successful pairs; default processes all metadata")
-    parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--workers", type=int, default=4, help="Concurrent image download workers")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--coco-archive", type=Path, help="Optionally exclude COCO Flickr IDs using a COCO tar archive")
     parser.add_argument("--max-image-size", type=int, help="Resize long edge before storage; default keeps original resolution")
     parser.add_argument("--relative-paths", action="store_true",
                         help="Write image paths relative to data-dir for portable archives; train from that directory")
-    parser.add_argument("--skip-download", action="store_true", help="Use cached metadata and images without network requests")
-    parser.add_argument("--dry-run", action="store_true", help="Print source and destinations without changing anything")
+    parser.add_argument("--skip-download", action="store_true", help="Use existing local data without network access")
+    parser.add_argument("--dry-run", action="store_true", help="Show plan without network access or file changes")
     args = parser.parse_args(arguments)
     if args.workers < 1 or (args.count is not None and args.count < 1):
         parser.error("workers and count must be positive")
@@ -209,7 +214,8 @@ def main(arguments=None):
         parser.error("maximum image size must be at least 224")
     data_dir = args.data_dir.expanduser().resolve()
     metadata = args.metadata.expanduser().resolve() if args.metadata else data_dir / ".downloads/yfcc15m.csv"
-    output = args.output.expanduser().resolve() if args.output else data_dir / "manifests/train.csv"
+    manifest_dir = args.manifest_dir.expanduser().resolve() if args.manifest_dir else data_dir / "manifests"
+    output = args.output.expanduser().resolve() if args.output else manifest_dir / "train.csv"
     if output == metadata:
         parser.error("output must not overwrite metadata")
     if args.dry_run:

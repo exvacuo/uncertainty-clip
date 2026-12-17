@@ -58,13 +58,13 @@ class OfficialTrainingTests(unittest.TestCase):
             # Tiny architecture, but real OpenCLIP towers, loss, loader, optimizer and loop.
             tiny = root / "test-tiny.json"
             tiny.write_text(json.dumps({"embed_dim": 16,
-                "vision_cfg": {"image_size": 16, "layers": 1, "width": 32, "head_width": 8, "patch_size": 4},
+                "vision_cfg": {"image_size": 32, "layers": [1, 1, 1, 1], "width": 2},
                 "text_cfg": {"context_length": 77, "vocab_size": 49408, "width": 32, "heads": 4, "layers": 1}}))
             open_clip.add_model_config(tiny)
             args = ["train", "--train-data", str(csv_dir / "train.csv"),
                     "--val-data", str(csv_dir / "validation.csv"),
                     "--model", "test-tiny", "--device", "cpu", "--precision", "fp32", "--batch-size", "2",
-                    "--workers", "0", "--warmup", "0", "--epochs", "1", "--logs", str(root), "--name", "run"]
+                    "--workers", "0", "--warmup", "0", "--seed", "42", "--save-most-recent", "--epochs", "1", "--logs", str(root), "--name", "run"]
             torch.manual_seed(42)
             initial_model, _, _, _ = self.factory("test-tiny", "cpu")
             handlers = set(__import__("logging").root.handlers)
