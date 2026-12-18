@@ -3,7 +3,6 @@
 import csv
 import json
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -13,6 +12,7 @@ from unittest.mock import patch
 import open_clip
 from PIL import Image
 import torch
+from uncertainty_clip.train import main
 
 
 
@@ -70,13 +70,13 @@ class OfficialTrainingTests(unittest.TestCase):
             handlers = set(__import__("logging").root.handlers)
             try:
                 with patch.object(sys, "argv", args):
-                    runpy.run_module("uncertainty_clip.train", run_name="__main__")
+                    main()
                 first_bytes = (csv_dir / "train.csv").read_bytes()
                 checkpoint = torch.load(root / "run/checkpoints/epoch_1.pt", weights_only=True)
                 for name in ("visual.conv1.weight", "token_embedding.weight", "logit_scale"):
                     self.assertFalse(torch.equal(initial_model.state_dict()[name], checkpoint["state_dict"][name]))
                 with patch.object(sys, "argv", args + ["--resume", "latest", "--epochs", "2"]):
-                    runpy.run_module("uncertainty_clip.train", run_name="__main__")
+                    main()
                 self.assertEqual(first_bytes, (csv_dir / "train.csv").read_bytes())
             finally:
                 logging = __import__("logging")

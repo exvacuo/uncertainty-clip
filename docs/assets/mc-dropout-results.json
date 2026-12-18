@@ -1,0 +1,301 @@
+{
+  "coco10k": {
+    "local_source": "runs/rn50-mc-coco10k-35239656/report.json",
+    "sha256": "0bb3a0687ad0434af8f4c7b2ba209c78b30df22d7a3fa9bc3aa22b2ca9a14463",
+    "report": {
+      "protocol": "Custom COCO2017 one-caption, fixed validation candidate pool; not Karpathy",
+      "purpose": "Reduced-data engineering and learning pilot; not a final uncertainty benchmark",
+      "conditions": {
+        "baseline": {
+          "training_wall_seconds": 218.39101623301394,
+          "evaluation": {
+            "deterministic": {
+              "passes": 1,
+              "image_pass_seconds": 2.084100326988846,
+              "image_to_text": {
+                "recall@1": 0.010999999940395355,
+                "recall@5": 0.039000000804662704,
+                "recall@10": 0.07599999755620956,
+                "nll": 8.84284782409668,
+                "ece_15_bins": 0.05342883005505428,
+                "entropy_aurc": 0.9813908934593201,
+                "mean_entropy": 4.283638000488281,
+                "error_at_50pct_coverage": 0.984000027179718,
+                "mean_dropout_disagreement": 0.0
+              },
+              "text_to_image": {
+                "recall@1": 0.010999999940395355,
+                "recall@5": 0.04399999976158142,
+                "recall@10": 0.0689999982714653,
+                "nll": 8.850667953491211,
+                "ece_15_bins": 0.05146300807246007,
+                "entropy_aurc": 0.9838321208953857,
+                "mean_entropy": 4.316460609436035,
+                "error_at_50pct_coverage": 0.9860000014305115,
+                "mean_dropout_disagreement": 0.0
+              }
+            }
+          }
+        },
+        "dropout": {
+          "training_wall_seconds": 222.50577640900156,
+          "evaluation": {
+            "deterministic": {
+              "passes": 1,
+              "image_pass_seconds": 2.061175076989457,
+              "image_to_text": {
+                "recall@1": 0.004000000189989805,
+                "recall@5": 0.014999999664723873,
+                "recall@10": 0.020999999716877937,
+                "nll": 7.693964004516602,
+                "ece_15_bins": 0.003478636033833027,
+                "entropy_aurc": 0.9937784671783447,
+                "mean_entropy": 5.926807403564453,
+                "error_at_50pct_coverage": 0.9959999918937683,
+                "mean_dropout_disagreement": 0.0
+              },
+              "text_to_image": {
+                "recall@1": 0.0010000000474974513,
+                "recall@5": 0.012000000104308128,
+                "recall@10": 0.019999999552965164,
+                "nll": 7.709975242614746,
+                "ece_15_bins": 0.004657745361328125,
+                "entropy_aurc": 0.9983038902282715,
+                "mean_entropy": 5.9924798011779785,
+                "error_at_50pct_coverage": 0.9980000257492065,
+                "mean_dropout_disagreement": 0.0
+              }
+            },
+            "mc": {
+              "passes": 20,
+              "image_pass_seconds": 41.83219776200713,
+              "image_to_text": {
+                "recall@1": 0.004999999888241291,
+                "recall@5": 0.012000000104308128,
+                "recall@10": 0.02500000037252903,
+                "nll": 7.381012916564941,
+                "ece_15_bins": 0.0012205853126943111,
+                "entropy_aurc": 0.9909098148345947,
+                "mean_entropy": 6.050126075744629,
+                "error_at_50pct_coverage": 0.9919999837875366,
+                "mean_dropout_disagreement": 0.087371826171875
+              },
+              "text_to_image": {
+                "recall@1": 0.0010000000474974513,
+                "recall@5": 0.014999999664723873,
+                "recall@10": 0.03099999949336052,
+                "nll": 7.384546756744385,
+                "ece_15_bins": 0.004034516867250204,
+                "entropy_aurc": 0.995534360408783,
+                "mean_entropy": 6.112268924713135,
+                "error_at_50pct_coverage": 0.9980000257492065,
+                "mean_dropout_disagreement": 0.09350156784057617
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "full_coco_config": {
+    "local_source": "runs/rn50-mc-fullcoco20-35239750/experiment.json",
+    "sha256": "0858497ba694278a388ea652fd15a2a6b746ca4d8e09166a749b03a3b85492c7",
+    "report": {
+      "manifests": "/tmp/rn50-mc-35239750/manifests",
+      "output": "/scratch/s5840767/clip/runs/rn50-mc-fullcoco20-35239750",
+      "train_size": 118287,
+      "validation_size": 1000,
+      "epochs": 20,
+      "mc_samples": 20,
+      "dropout": 0.1,
+      "batch_size": 128,
+      "workers": 4,
+      "seed": 42,
+      "device": "cuda",
+      "manifest_sha256": {
+        "train.csv": "be2efec391130358abb00edd06c9dfbf5b5c1c820a3c59c5dfbafb4ab509784d",
+        "validation.csv": "bf10a0884f684307ae81c9e31f578e5b7a3790abedf230635bd4871e1c8d2c7f"
+      },
+      "versions": {
+        "torch": "2.8.0",
+        "torchvision": "0.23.0",
+        "open-clip-torch": "3.2.0"
+      },
+      "code_sha256": {
+        "scripts/experiments/rn50_dropout_pilot.py": "73b9c6c3b5d11428bef49a8484d85af2b4617f0fc00441b3e060f5f866cca857",
+        "src/uncertainty_clip/__init__.py": "43a4ebfaccda75c544b453d11539fb4acbaaf26fc3fac388c1ccd43faaff7d3f",
+        "src/uncertainty_clip/dropout.py": "6923e07aefa0794072d53c6022b898cec62b26fb20ca841a8bb36ac5c986f66c",
+        "src/uncertainty_clip/train.py": "2c96fe008e33927c15173f2cbe628e1285b496e486424670e9d4d582af4ef951"
+      },
+      "gpu": "NVIDIA A100-PCIE-40GB"
+    }
+  },
+  "full_coco": {
+    "local_source": "runs/rn50-mc-fullcoco20-35239750/report.json",
+    "sha256": "9735dc45ceb329674a869bd3d590ecbf77c2a30ff5b0487ba93a9402fb3af9db",
+    "report": {
+      "protocol": "Custom COCO2017 one-caption, fixed validation candidate pool; not Karpathy",
+      "purpose": "Reduced-data engineering and learning pilot; not a final uncertainty benchmark",
+      "conditions": {
+        "baseline": {
+          "training_wall_seconds": 3946.382218925981,
+          "evaluation": {
+            "deterministic": {
+              "passes": 1,
+              "image_pass_seconds": 2.0495660149899777,
+              "image_to_text": {
+                "recall@1": 0.11400000005960464,
+                "recall@5": 0.3140000104904175,
+                "recall@10": 0.4350000023841858,
+                "nll": 4.7971601486206055,
+                "ece_15_bins": 0.09258813042833935,
+                "entropy_aurc": 0.8056722283363342,
+                "mean_entropy": 3.257915735244751,
+                "error_at_50pct_coverage": 0.8360000252723694,
+                "mean_dropout_disagreement": 0.0
+              },
+              "text_to_image": {
+                "recall@1": 0.10599999874830246,
+                "recall@5": 0.2930000126361847,
+                "recall@10": 0.4490000009536743,
+                "nll": 4.853578090667725,
+                "ece_15_bins": 0.12334105324407574,
+                "entropy_aurc": 0.8305450081825256,
+                "mean_entropy": 3.1359565258026123,
+                "error_at_50pct_coverage": 0.8399999737739563,
+                "mean_dropout_disagreement": 0.0
+              }
+            }
+          }
+        },
+        "dropout": {
+          "training_wall_seconds": 3917.2707218549913,
+          "evaluation": {
+            "deterministic": {
+              "passes": 1,
+              "image_pass_seconds": 2.0438538029848132,
+              "image_to_text": {
+                "recall@1": 0.057999998331069946,
+                "recall@5": 0.19099999964237213,
+                "recall@10": 0.3019999861717224,
+                "nll": 5.098753929138184,
+                "ece_15_bins": 0.027720659971237183,
+                "entropy_aurc": 0.8967598080635071,
+                "mean_entropy": 4.602076053619385,
+                "error_at_50pct_coverage": 0.9139999747276306,
+                "mean_dropout_disagreement": 0.0
+              },
+              "text_to_image": {
+                "recall@1": 0.05900000035762787,
+                "recall@5": 0.20800000429153442,
+                "recall@10": 0.3059999942779541,
+                "nll": 5.140744209289551,
+                "ece_15_bins": 0.037229525771181216,
+                "entropy_aurc": 0.9049459099769592,
+                "mean_entropy": 4.505061626434326,
+                "error_at_50pct_coverage": 0.9279999732971191,
+                "mean_dropout_disagreement": 0.0
+              }
+            },
+            "mc": {
+              "passes": 20,
+              "image_pass_seconds": 42.16136503999587,
+              "image_to_text": {
+                "recall@1": 0.06400000303983688,
+                "recall@5": 0.1940000057220459,
+                "recall@10": 0.29100000858306885,
+                "nll": 5.053752422332764,
+                "ece_15_bins": 0.014205336978193372,
+                "entropy_aurc": 0.89644855260849,
+                "mean_entropy": 4.8352556228637695,
+                "error_at_50pct_coverage": 0.9020000100135803,
+                "mean_dropout_disagreement": 0.18274497985839844
+              },
+              "text_to_image": {
+                "recall@1": 0.06199999898672104,
+                "recall@5": 0.2070000022649765,
+                "recall@10": 0.3050000071525574,
+                "nll": 5.0811381340026855,
+                "ece_15_bins": 0.02098511779331602,
+                "entropy_aurc": 0.8999577760696411,
+                "mean_entropy": 4.729867935180664,
+                "error_at_50pct_coverage": 0.9160000085830688,
+                "mean_dropout_disagreement": 0.1907339096069336
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "mc100": {
+    "local_source": "runs/rn50-mc100-fullcoco20-35239750/report.json",
+    "sha256": "bdcfef11987e6e81c9bfa7cd58c8252cf61169c8a3bb78cb7c3501efe24c24e8",
+    "report": {
+      "source_job": 35239750,
+      "evaluation_job": "35252328",
+      "checkpoint": "/scratch/s5840767/clip/runs/rn50-mc-fullcoco20-35239750/dropout/checkpoints/epoch_20.pt",
+      "checkpoint_size": 1224753373,
+      "validation_count": 1000,
+      "seed": 42,
+      "mc_samples": 100,
+      "source_manifest_sha256": "bf10a0884f684307ae81c9e31f578e5b7a3790abedf230635bd4871e1c8d2c7f",
+      "evaluator_sha256": "73b9c6c3b5d11428bef49a8484d85af2b4617f0fc00441b3e060f5f866cca857",
+      "wall_seconds": 215.89425717599806,
+      "evaluation": {
+        "deterministic": {
+          "passes": 1,
+          "image_pass_seconds": 2.721249930007616,
+          "image_to_text": {
+            "recall@1": 0.057999998331069946,
+            "recall@5": 0.19099999964237213,
+            "recall@10": 0.3019999861717224,
+            "nll": 5.098753929138184,
+            "ece_15_bins": 0.027720659971237183,
+            "entropy_aurc": 0.8967598080635071,
+            "mean_entropy": 4.602076053619385,
+            "error_at_50pct_coverage": 0.9139999747276306,
+            "mean_dropout_disagreement": 0.0
+          },
+          "text_to_image": {
+            "recall@1": 0.05900000035762787,
+            "recall@5": 0.20800000429153442,
+            "recall@10": 0.3059999942779541,
+            "nll": 5.140744209289551,
+            "ece_15_bins": 0.037229525771181216,
+            "entropy_aurc": 0.9049459099769592,
+            "mean_entropy": 4.505061626434326,
+            "error_at_50pct_coverage": 0.9279999732971191,
+            "mean_dropout_disagreement": 0.0
+          }
+        },
+        "mc": {
+          "passes": 100,
+          "image_pass_seconds": 208.4676545370021,
+          "image_to_text": {
+            "recall@1": 0.06599999964237213,
+            "recall@5": 0.1899999976158142,
+            "recall@10": 0.29499998688697815,
+            "nll": 5.038146018981934,
+            "ece_15_bins": 0.013055530929705128,
+            "entropy_aurc": 0.8866590261459351,
+            "mean_entropy": 4.843204021453857,
+            "error_at_50pct_coverage": 0.8960000276565552,
+            "mean_dropout_disagreement": 0.19270896911621094
+          },
+          "text_to_image": {
+            "recall@1": 0.07000000029802322,
+            "recall@5": 0.21199999749660492,
+            "recall@10": 0.31200000643730164,
+            "nll": 5.063630104064941,
+            "ece_15_bins": 0.010059733212983701,
+            "entropy_aurc": 0.8905486464500427,
+            "mean_entropy": 4.739851474761963,
+            "error_at_50pct_coverage": 0.9100000262260437,
+            "mean_dropout_disagreement": 0.20099306106567383
+          }
+        }
+      }
+    }
+  }
+}

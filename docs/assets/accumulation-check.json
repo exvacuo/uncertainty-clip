@@ -1,0 +1,17 @@
+{
+  "model": "deterministic toy linear dual encoder; no BatchNorm/dropout",
+  "physical_batch": 4,
+  "microbatch": 2,
+  "accum_freq": 2,
+  "gradient_norm_ratios_native_accum_to_physical": {
+    "logit_scale": 2.0,
+    "image.weight": 1.0,
+    "text.weight": 1.0
+  },
+  "expected_scaling_confirmed": {
+    "logit_scale": true,
+    "image.weight": true,
+    "text.weight": true
+  },
+  "scope": "One native-loop CPU update at zero LR to compare gradients. This isolates implementation semantics, not RN50 learning quality."
+}

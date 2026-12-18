@@ -1,20 +1,21 @@
 # Project progress
 
-Updated **17 December 2026**.
+Updated **18 December 2026**.
 
 ## Current status
 
 - **Goal:** uncertainty estimation for CLIP, followed by calibration that can
   transfer to new datasets and tasks.
-- **Models:** RN50 with native OpenCLIP; intended suite is two ordinary models
-  and one validated MC Dropout variant. Each run uses the native training
+- **Models:** RN50 with native OpenCLIP; fixed baseline suite is two ordinary models
+  (seeds 42/43); the third model remains undecided. Current dropout is experimental. Each run uses the native training
   entrypoint with explicit settings; the automatic ensemble launcher was removed.
 - **Dataset:** CC12M alone, stored locally as WebDataset TAR shards on Hábrók.
 - **Infrastructure:** Hábrók SSH access restored; scratch reports a 2.5 T
   filesystem. The reported one-million-file allowance was not explicitly printed
   by the quota command.
-- **Preparation:** CC12M download is running on Hábrók as job **35869091**,
-  with eight workers writing native TARs to `/scratch/s5840767/clip/data/cc12m`.
+- **Preparation:** CC12M download completed successfully (job **35869091**).
+  All **2,176 TARs passed SHA-256 verification**: 1.183 TB, 10,968,539 publisher-reported
+  pairs. Data is at `/scratch/s5840767/clip/data/cc12m`; the final manifest is ready.
   Full CC12M/YFCC model pretraining has not started.
 - **Main blocker:** the tested RN50 dropout recipe reduces retrieval accuracy.
   Its cause and a suitable replacement remain unresolved.
@@ -33,8 +34,10 @@ Updated **17 December 2026**.
   offline checks and native OpenCLIP input manifests.
 - Removed obsolete experiment runners, legacy launchers and old Hábrók run files;
   retained reports, configurations and source snapshots.
-- **36 tests passed**, covering shared dataset interfaces, native training/resume
-  and local data fixtures.
+- **46 tests passed**, covering manifest-driven training inputs, fixed recipe
+  enforcement, dataset interfaces, native training/resume, CLI exit status and fixtures.
+- Checked real CC12M TAR training plus CSV validation on Hábrók with tiny ordinary
+  and dropout-enabled CLIP models; both encoders and temperature updated with finite values.
 
 ## Research findings
 
@@ -59,8 +62,7 @@ Full COCO training, seed 42, 20 epochs, batch 128. Evaluation uses a custom
 - More training data is not an established fix. Placement, rate, BatchNorm and
   the training recipe need a controlled comparison.
 
-Evidence: [full-COCO report](../runs/rn50-mc-fullcoco20-35239750/report.json),
-[MC100 report](../runs/rn50-mc100-fullcoco20-35239750/report.json),
+Evidence: [tracked full-COCO and MC100 reports](assets/mc-dropout-results.json),
 [method and literature](mc-dropout.md).
 
 ### Data and training pipeline
@@ -71,12 +73,13 @@ Evidence: [full-COCO report](../runs/rn50-mc-fullcoco20-35239750/report.json),
 - Keep TARs packed to satisfy the file quota. Additional compression is not
   necessary for the selected release to fit the reported allocation.
 - Hosted training compatibility passed, but the tested public-network route
-  showed substantial input waiting. Local-shard delivery remains unmeasured.
+  showed substantial input waiting. Full RN50 local TAR benchmarks now pass,
+  with less than 1% input wait on the measured L40S and RTX PRO conditions.
 - Compression tests evaluated pretrained-model inference only. They do not
   establish compression's effect on training quality.
 - Physical batch 128 fitting VRAM does not justify choosing global batch 128.
   Effective contrastive batch 1,024 was benchmarked using native accumulation;
-  dropout-mask and BatchNorm semantics still need validation.
+  production v1 now uses physical batch 1,024 and accumulation 1, avoiding replay.
 
 Details: [dataset comparison](dataset-comparison.md), [WebDataset](webdataset.md).
 
@@ -104,14 +107,52 @@ Details: [dataset comparison](dataset-comparison.md), [WebDataset](webdataset.md
 | 17 December | Standardized dataset CLI flags and manifest directories; checked CC12M download concurrency on Hábrók. Eight workers were fastest tested; temporary samples removed. | [Report](../runs/habrok-concurrency-20261217/report.json), [shared interface tests](../tests/test_dataset_cli.py) |
 | 17 December | Simplified training to one native entrypoint, removed obsolete YFCC data and submitted the CC12M preparation job. Initial shards downloaded and passed SHA-256 verification. | [Submission](../runs/cc12m-download-20261217/submission.json), [cleanup](../runs/cc12m-download-20261217/dataset-cleanup.json), [Slurm script](../scripts/slurm/habrok_prepare_cc12m.sbatch) |
 
+Download completion: [verified release manifest](../runs/cc12m-download-20261217/dataset.json),
+[job completion](../runs/cc12m-download-20261217/completion.json).
+
+## Training audit
+
+- Added `--data-dir` to read the prepared manifest, avoiding manual shard/count duplication.
+- Added a readable native reference recipe; no automatic multi-run orchestration.
+- Fixed CSV validation reader selection and MC detection of Slurm/MPI launches.
+- Reviewed optimizer, warmup, augmentation, epoch rounding, checkpointing and resume.
+- Confirmed native accumulation differs from physical-batch optimization; dropout
+  and BatchNorm treatment remain a method decision.
+- Completed clean ordinary/dropout RN50 reference benchmarks on Hábrók’s L40S
+  with real local CC12M; both encoders updated with finite parameters. Input wait
+  was below 1% in the measured windows. Interrupted shared-GPU attempts were excluded.
+- A100 allocation was delayed; its queued job was cancelled before allocation.
+  Reserved RTX PRO benchmark **35874769** completed; all eight ordinary/dropout
+  conditions passed, including physical batches 256/512/1,024. Full pretraining
+  has not started. Selected baseline v1: physical 1,024, accumulation 1,
+  32 epochs, seeds 42/43; current dropout is not promoted.
+
+Details and engineering evidence: [training audit](training.md),
+[Hábrók compatibility check](assets/webdataset-check.json).
+
+## Baseline decision — 18 December
+
+- Fixed `cc12m-rn50-baseline-v1`: RN50-quickgelu, physical 1,024, no accumulation,
+  32 epochs, AdamW LR 5e-4/WD 0.1, 10,000 warmup updates, cosine, AMP, eight workers.
+- Two ordinary seeds 42/43; third model undecided. Current dropout remains experimental.
+- On measured RTX PRO hardware: 78.16 GiB reserved, 1,062.2 pairs/s; about 3.82
+  compute-days per baseline. These are projections, not completed training runs.
+- Validation manifest preparation and evaluation overlap audit remain open. No
+  full training submitted. Preserve the 32-epoch schedule across Slurm chunks.
+- Added tracked compact [benchmark](assets/training-benchmark.json) and
+  [dropout](assets/mc-dropout-results.json) evidence for remote readers.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.
-- [ ] Confirm download completion and final checksum manifest; measure local input delivery on Hábrók.
+- [x] Confirm all CC12M shards downloaded, verified and recorded in the final manifest.
+- [x] Measure local reference-model input delivery on Hábrók.
+- [x] Complete reserved-GPU larger-batch measurements and verify native updates.
 - [ ] Define disjoint validation/test splits and train/evaluation overlap checks.
 - [ ] Compare ordinary RN50, existing spatial dropout and a smaller dropout intervention.
-- [ ] Resolve the final batch, accumulation, optimizer and warmup recipe.
-- [ ] Freeze explicit configurations for two ordinary runs and the selected dropout variant.
+- [x] Fix baseline v1 batch, accumulation, optimizer and warmup recipe.
+- [x] Freeze the two ordinary seeds and add a fixed recipe plus Slurm/resume template.
+- [ ] Select and validate the third model before freezing its recipe.
 - [ ] Train selected models and evaluate uncertainty across held-out tasks and datasets.
 
 Keep future updates focused on **completed changes, findings, decisions, blockers,

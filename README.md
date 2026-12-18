@@ -6,13 +6,14 @@ and training loop. Project code handles dataset preparation and a small dropout
 adapter. The research goal is uncertainty estimation; large-scale pretraining
 supports that goal.
 
-## Current state — 17 December 2026
+## Current state — 18 December 2026
 
-- **Target:** three RN50 models: two ordinary models and one dropout-trained model.
+- **Target:** three RN50 models; two ordinary seeds (42/43) are fixed. The third
+  model remains undecided; the current dropout recipe is not selected for production.
 - **Data direction:** CC12M alone, stored locally as WebDataset TAR shards on Hábrók.
   SSH access is restored. The scratch filesystem reports **2.5 T**; the user
-  reports a one-million-file allowance. CC12M preparation is running as Slurm
-  job **35869091** (submitted 17 December), using the versioned setup script.
+  reports a one-million-file allowance. CC12M preparation completed successfully
+  as job **35869091**: all 2,176 TARs verified and the final manifest is ready.
 - **Completed:** COCO baseline/dropout comparisons, 20-/100-pass MC evaluation,
   compression sensitivity tests, hosted-streaming checks and workstation benchmarks.
 - **Result:** the current dropout recipe substantially reduces COCO retrieval
@@ -29,6 +30,7 @@ supports that goal.
 | --- | --- |
 | [Dataset comparison](docs/dataset-comparison.md) | Why CC12M; published RN50 results; storage, recipes and measured compute projections |
 | [WebDataset](docs/webdataset.md) | Verified hosted image sources; shards, shuffle buffers and batches; local loading on Hábrók |
+| [Training audit](docs/training.md) | Fixed baseline recipe, parameter review, data compatibility and measured training estimates |
 | [MC Dropout](docs/mc-dropout.md) | Theory, published precedents, our exact architecture, results and unresolved causes of degradation |
 | [Project progress](docs/progress.md) | Completed work, findings, decisions, blockers and next steps |
 
@@ -112,6 +114,24 @@ uv run python -m uncertainty_clip.train \
 This is a one-epoch example, not the final CC12M recipe. For prepared CC12M,
 `manifests/dataset.json` contains the exact native WebDataset input arguments.
 
+For prepared CC12M, one dataset directory supplies the native TAR paths/count:
+
+```bash
+bash scripts/train_cc12m.sh \
+  --data-dir /scratch/s5840767/clip/data/cc12m \
+  --val-data /scratch/s5840767/clip/data/coco/manifests/validation.csv \
+  --name cc12m-rn50-v1-s42 --seed 42
+```
+
+Recipe **cc12m-rn50-baseline-v1** fixes RN50-quickgelu, physical batch **1,024**,
+accumulation **1**, eight workers, **32 epochs**, AdamW LR **5e-4**, weight decay
+**0.1**, **10,000** warmup updates and cosine decay, with CUDA AMP. It targets a
+**96 GB GPU**; it is not a recipe for a 24 GB card. The launcher accepts only
+required data/validation/name plus seed (42/43), logs and resume options.
+It rejects dropout and recipe overrides. This is a fixed experiment rather than
+a demonstrated optimum. [Protocol, evidence and Slurm/resume instructions](docs/training.md).
+The fixed COCO validation manifest must be prepared before full training.
+
 The adapter accepts native OpenCLIP arguments. `--mc-dropout 0.1` enables the
 current experimental visual dropout recipe, trained from scratch on a single
 GPU/process. It is not a recommendation to launch full pretraining.
@@ -146,6 +166,16 @@ hashes are retained on Hábrók under `clip/jobs/cc12m-20261217/`. Logs are unde
 `clip/records/cc12m-download-20261217/`. Obsolete YFCC subset archives/probe data
 were removed before submission; COCO was retained for evaluation.
 
+## Measured training feasibility
+
+The reserved Hábrók RTX PRO 6000 benchmark passed all eight ordinary/dropout
+conditions on real local CC12M. Selected physical batch 1,024 measured **1,062.2
+pairs/s**, **78.16 GiB reserved**, projecting to **3.82 compute-days per baseline**
+or **7.65 days for two sequential runs**. Queue, validation, checkpointing and
+interruptions add time. Input wait was below 1%; the local TAR pipeline kept up.
+The dropout case reserved 94.1 GiB and remains experimental. Full pretraining
+has not started. [Tracked evidence and limitations](docs/training.md).
+
 ## Verification and preserved evidence
 
 ```bash
@@ -156,6 +186,8 @@ Obsolete pilot drivers and legacy Slurm launchers were removed on 12 December.
 Their exact pre-cleanup code, tests and documentation are preserved locally in
 `runs/research-archive-20261212/`, with hashes and a tracked-change patch.
 Original reports/checkpoints remain in their existing `runs/` directories.
-These ignored artifacts are local evidence, **not a published backup**.
+These ignored artifacts are local evidence, **not a published backup**. Compact
+[training measurements](docs/assets/training-benchmark.json) and
+[RN50 dropout results](docs/assets/mc-dropout-results.json) are tracked for review.
 
 Training reference: [OpenCLIP 3.2.0](https://github.com/mlfoundations/open_clip/tree/v3.2.0).

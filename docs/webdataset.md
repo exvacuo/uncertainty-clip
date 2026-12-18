@@ -1,6 +1,6 @@
 # WebDataset and the CC12M data plan
 
-Verified 12 December 2026. **Recommendation: download the existing CC12M TAR shards to Hábrók, keep them packed, and use OpenCLIP's native loader.** The reported allocation of 2.5 TB and one million files removes the need to stream the full corpus over the public internet every epoch. SSH access and a scratch filesystem reporting 2.5 T were checked on 17 December. The explicit file limit was not printed by the quota command; local input throughput remains unmeasured.
+Verified 12 December 2026. **Recommendation: download the existing CC12M TAR shards to Hábrók, keep them packed, and use OpenCLIP's native loader.** The reported allocation of 2.5 TB and one million files removes the need to stream the full corpus over the public internet every epoch. SSH access and a scratch filesystem reporting 2.5 T were checked on 17 December. The explicit file limit was not printed by the quota command; local full-RN50 benchmarks now show less than 1% input wait; see the [fixed recipe and measurements](training.md).
 
 ## What the format does
 
@@ -59,8 +59,9 @@ OpenCLIP 3.2.0 already implements shard assignment, buffering, decoding and batc
 
 Implementation: [setup_cc12m.py](../scripts/data/setup_cc12m.py). The script lives
 in this repository and runs on either the workstation or Hábrók. The full
-download was submitted on 17 December as job **35869091**; completion has not
-yet been established. The exact deployed scripts are snapshotted on Hábrók.
+download completed on 17 December as job **35869091** (exit 0). All 2,176 TARs
+passed SHA-256 verification; no partial downloads remain. The exact deployed
+scripts are snapshotted on Hábrók.
 
 ```bash
 # Inspect without network access or file changes.
@@ -104,7 +105,7 @@ uv run python scripts/data/setup_cc12m.py --data-dir /allocated/path/cc12m --sha
    ```
 
 5. If any samples/shards are excluded for validation or overlap removal, regenerate the manifest/count and use the revised count. CC12M's release has no separate validation split. Keep COCO validation/test roles explicit and audit overlap before final evaluation.
-6. Measure local input throughput and GPU utilization before the full run. Earlier public-network streaming reached only about 23.6 pairs/s in [one workstation test](../runs/workstation-benchmark-20261204/cc12m-b128-uncapped.json); that is evidence against relying on that measured remote path, not a measurement of Hábrók local TAR performance.
+6. Local full-RN50 throughput has now been measured successfully; sustained full-run behaviour remains to be verified. Earlier public-network streaming reached only about 23.6 pairs/s in [one workstation test](../runs/workstation-benchmark-20261204/cc12m-b128-uncapped.json); that is evidence against relying on that measured remote path, not a measurement of Hábrók local TAR performance.
 
 The TARs use about 1.183 TB and 2,176 filesystem files, leaving approximately 1.317 TB of a decimal 2.5 TB allocation for evaluation data, checkpoints, staging and other usage. Reserve real headroom and check quota units/current usage. TARs do not solve insufficient byte capacity, only file count and access-pattern problems.
 
@@ -143,9 +144,10 @@ This delivery route has external precedent: [MLCommons' text-to-image benchmark 
 
 - If a preferred release exists only as ZIP: download one bounded chunk, read members directly, copy original image bytes and captions into a temporary TAR, validate it, atomically publish it, then remove the completed staging ZIP. Never materialize the whole loose-image tree or retain two full corpus copies.
 - Historical YFCC compression preparation resized/re-encoded images. That experiment is no longer an active setup command; do not reuse that behavior for byte-preserving CC12M preparation.
-- Full download/verification are running in the preparation job. The final manifest
-  is published only after all selected shards pass checksums. Image-overlap audit
-  and local Hábrók training-input throughput remain pending. No model training was started.
+- Full download/verification completed; the final manifest is published. A bounded
+  tiny-CLIP CPU check passed with native local-TAR training and CSV validation for
+  ordinary/dropout conditions. No full model pretraining was started. Image-overlap
+  audit and full RN50 local-input throughput remain pending. See [training audit](training.md).
 
 ## Audit record
 
@@ -154,3 +156,13 @@ The compact [machine-readable source audit](assets/cc12m-source-audit.json) reco
 The check used [repository metadata with file sizes and LFS SHA256 values](https://huggingface.co/api/datasets/pixparse/cc12m-wds?blobs=true), not the limited dataset viewer's estimated row count. HTTP range reads of at most 2 MiB from the first pixparse and LAION archives confirmed actual JPEG headers and paired text/JSON without saving a shard. This establishes access/schema, not complete-corpus integrity or sustained throughput.
 
 Pinned alternative revisions: PumeTu `61d9608766ead8472f5b130fdfdc26b488e94472`; LAION `12cbcaa8bbf2fbda7bc213e611d1a269b48ab5c9`; airesearch `53193cfbd13cb840bf29eca1b80354c979e1a046`. Counts/hash comparisons can be reproduced through each repository's `/api/datasets/{owner}/{name}?blobs=true` response.
+
+## Full RN50 local-data check
+
+The reference RN50-quickgelu and current dropout model completed clean GPU
+benchmark runs on Hábrók’s L40S using these local TARs. Throughput was 504.5/468.3
+pairs/s, with about 0.4% exposed input wait. This is stronger evidence than the
+older tiny-model compatibility check, though still a short window. The reserved RTX PRO 6000 benchmark also completed all eight conditions, with
+0.06–0.45% input wait and finite native updates in both encoders. Larger batches
+up to 1,024 loaded successfully; VRAM headroom remains a separate choice.
+[Evidence and parameters](training.md).

@@ -1,0 +1,36 @@
+{
+  "status": "passed",
+  "scope": "Tiny real native CLIP CPU model; bounded 4updates per condition on existing full-source WDS loader, with CSV validation. Engineering compatibility only, no accuracy or RN50 throughput claim. Temporary validation pairs overlap source and are deleted.",
+  "dataset_samples": 10968539,
+  "source_format": "existing jpg/txt/json TARs",
+  "dataset_type": "native auto",
+  "results": [
+    {
+      "dropout": 0,
+      "optimizer_updates": 4,
+      "train_pairs_consumed": 8,
+      "parameters_changed": {
+        "visual.conv1.weight": true,
+        "token_embedding.weight": true,
+        "logit_scale": true
+      },
+      "finite_parameters": true,
+      "csv_validation_samples": 2,
+      "retrieval_metrics_present": true
+    },
+    {
+      "dropout": 0.1,
+      "optimizer_updates": 4,
+      "train_pairs_consumed": 8,
+      "parameters_changed": {
+        "visual.conv1.weight": true,
+        "token_embedding.weight": true,
+        "logit_scale": true
+      },
+      "finite_parameters": true,
+      "csv_validation_samples": 2,
+      "retrieval_metrics_present": true
+    }
+  ],
+  "temporary_checkpoints_removed": true
+}

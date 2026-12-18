@@ -58,7 +58,7 @@ of dataset effects: recovered data, schedules and evaluation settings can differ
 The ordinary CLIP row is separate from the ProtoCLIP method. No SLIP objective
 is proposed here.
 
-## Training recipe: established references versus our defaults
+## Training recipe: historical references and current decision
 
 | Setting | Published YFCC RN50 reference | Published CC2.5M ordinary CLIP | Historical COCO pilot settings |
 | --- | --- | --- | --- |
@@ -85,15 +85,15 @@ training flags are passed explicitly to native OpenCLIP.
 - Native feature accumulation makes the contrastive pool
   `physical batch × GPU count × accum-freq`. Ordinary accumulation of independent
   small-batch losses does not achieve the same thing.
-- Our corrected timing uses physical 128 × accumulation 8 on one GPU. This caches
+- Our earlier corrected workstation timing used physical 128 × accumulation 8 on one GPU. This caches
   features and recomputes forwards; it does not reproduce all properties of
   physical 1,024 or eight GPUs. RN50 BatchNorm sees microbatches and updates on
   both forwards. Dropout masks are not replayed between cached/recomputed forwards.
   [Pinned native implementation](https://github.com/mlfoundations/open_clip/blob/v3.2.0/src/open_clip_train/train.py).
 - Keep native 224-pixel preprocessing and the same model activation, data,
   optimizer and schedule across conditions. Prefer a small controlled check over
-  a full hyperparameter grid. Final batch/recipe selection and the accumulation
-  treatment for dropout remain open; the dropout adapter currently supports one process.
+  a full hyperparameter grid. The fixed baseline now uses physical 1,024 with
+  accumulation 1 on a 96 GB GPU. Dropout remains experimental and single-process.
 
 ## Measured hardware feasibility and conditional training time
 
@@ -173,13 +173,34 @@ only 992 YFCC pairs at WebP40 and does not establish a safe training recipe.
 
 ## Remaining decisions
 
-1. CC12M download was submitted on 17 December as job **35869091**, using the
-   pinned setup script after removal of old YFCC archives. Verify the complete
-   output manifest before training; download submission is not completion.
+1. CC12M download completed on 17 December as job **35869091**. All 2,176
+   shards passed SHA-256 verification; the complete output manifest is ready.
+   A real local-TAR/CSV-validation compatibility check passed with tiny CLIP models.
+   Full RN50 local-input throughput checks now pass; image-overlap auditing remains pending.
 2. Define disjoint validation/test and overlap checks before selecting checkpoints.
-3. Measure download and local loader speed on the intended filesystem/GPU; current
-   workstation synthetic rates cannot predict Hábrók end-to-end throughput.
-4. Resolve the dropout architecture and batch/accumulation treatment using matched
+3. Use measured Hábrók local-TAR throughput for projections; short tests do not
+   guarantee sustained full-run speed or convergence.
+4. Resolve the third model using matched
    controlled experiments before committing to three full training runs.
 5. Keep uncertainty evaluation central: [MC Dropout findings](mc-dropout.md),
    [data delivery plan](webdataset.md), [project progress](progress.md).
+
+The [training audit](training.md) contains the explicit reference command, current
+parameter review, compatibility evidence and limitations of the time projections.
+
+**New Hábrók measurement:** real local CC12M on an L40S reached 504.5 pairs/s
+ordinary and 468.3 pairs/s with current dropout at physical 128 × accumulation 8.
+Conditional 32-epoch projections are 8.05/8.67 days per model; all three sequentially
+24.78 days. Input wait was about 0.4%. These are short measured windows on that
+specific GPU, not A100 estimates. Reserved RTX PRO 6000 job **35874769** subsequently completed all eight checks.
+At reference 128×8 it measured 917.1/852.1 pairs/s ordinary/dropout, projecting
+to **4.43/4.77 days per 32-epoch model**, or **13.63 days for all three sequentially**.
+These estimates exclude queue and other overhead and apply to that GPU, not A100.
+See [training audit](training.md) for exclusions, validation and raw reports.
+
+**Fixed baseline decision (18 December):** RN50-quickgelu, physical batch 1,024,
+accumulation 1, 32 epochs, two ordinary seeds 42/43. Measured rate 1,062.2 pairs/s,
+78.16 GiB reserved on RTX PRO 6000: approximately **3.82 compute-days/model**,
+**7.65 sequential days for the two baselines**. Current dropout is not selected
+for production; historical three-model projections above are conditional only.
+[Full fixed protocol](training.md), [tracked evidence](assets/training-benchmark.json).

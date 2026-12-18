@@ -1,6 +1,6 @@
 # MC Dropout: method, evidence and next decision
 
-Updated 12 December 2026. **Our current RN50 dropout recipe reduced retrieval accuracy. Increasing inference from 20 to 100 passes recovered little of the gap. This is a result about one recipe, not evidence that MC Dropout must reduce accuracy or cannot work for CLIP.** The next step is a controlled architecture comparison before committing to full CC12M training.
+Updated 18 December 2026. **Status: not selected for production; third model undecided.** **Our current RN50 dropout recipe reduced retrieval accuracy. Increasing inference from 20 to 100 passes recovered little of the gap. This is a result about one recipe, not evidence that MC Dropout must reduce accuracy or cannot work for CLIP.** The next step is a controlled architecture comparison before committing to full CC12M training.
 
 ## What MC Dropout estimates
 
@@ -71,7 +71,7 @@ The full-COCO run evaluates 1,000 validation pairs. Relative to the ordinary mod
 - Low ECE can coexist with poor accuracy: a weak predictor can become less confident and match its low accuracy. Read ECE alongside NLL, reliability diagrams, accuracy and selective risk. We have not demonstrated useful transferable calibration.
 - More passes reduce sampling noise; they do not repair representations that failed to learn. Small changes across pass counts require repeated evaluation/seeds before treating them as improvements.
 
-Evidence: [10k report](../runs/rn50-mc-coco10k-35239656/report.json), [full-COCO configuration](../runs/rn50-mc-fullcoco20-35239750/experiment.json), [full-COCO report](../runs/rn50-mc-fullcoco20-35239750/report.json), [100-pass report](../runs/rn50-mc100-fullcoco20-35239750/report.json). These local artifacts are ignored by Git; preserve them separately from source cleanup.
+Evidence: [tracked reports and full-COCO configuration](assets/mc-dropout-results.json), including source paths and SHA-256 hashes. Full local checkpoints/logs remain ignored and require a separate results archive.
 
 ### Earlier ViT history
 
@@ -102,4 +102,8 @@ The later effective-1024 throughput measurements were **hardware benchmarks**, n
 4. Report ordinary-vs-dropout training effects separately from deterministic-vs-MC inference effects. Include R@1/R@5, NLL, ECE/reliability, entropy and disagreement error AUROC, top-1 consistency, and risk–coverage curves. Compare selective performance while accounting for accuracy differences.
 5. Replicate the selected recipe across seeds before full CC12M. Keep final test data out of architecture/rate selection. Do not equate retrieval success with transferable zero-shot calibration.
 
-The intended final suite remains **three RN50 models: two ordinary seeds and one validated dropout variant**. The automatic three-baseline launcher has been removed. Each run now uses the native training entrypoint with explicit settings. Storage planning is separate: see [WebDataset](webdataset.md) and [dataset comparison](dataset-comparison.md).
+The target remains three RN50 models. **Only two ordinary seeds (42/43) have a fixed production recipe; the third model is undecided.** A validated dropout variant remains a research candidate. The automatic three-baseline launcher has been removed. Each run now uses the native training entrypoint with explicit settings. Storage planning is separate: see [WebDataset](webdataset.md) and [dataset comparison](dataset-comparison.md).
+
+The [training audit](training.md) records current input handling, parameter review
+and the native accumulation/temperature checks. The accumulation issue is separate
+from the earlier COCO degradation, which used accumulation 1.
