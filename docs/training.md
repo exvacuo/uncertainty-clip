@@ -1,6 +1,6 @@
 # Fixed CC12M baseline recipe
 
-Established **18 December 2026** as `cc12m-rn50-baseline-v1` against OpenCLIP
+Updated **19 December 2026** as `cc12m-rn50-baseline-v2` against OpenCLIP
 3.2.0 and PyTorch 2.8.0. This fixes a reproducible experiment, not a proven
 CC12M optimum or convergence guarantee. **No full pretraining has started.**
 
@@ -8,22 +8,53 @@ Two ordinary RN50 models, seeds **42 and 43**, are confirmed. The third model
 remains undecided: the current MC Dropout variant is not selected for production.
 See [dropout evidence and proposed ablation](mc-dropout.md).
 
+v2 adds a fixed CC12M holdout and all-caption Karpathy evaluation. It supersedes
+v1's custom COCO-only validation; do not resume v1 runs with v2 settings.
+
+## Prepare inputs (no training)
+
+```bash
+uv sync --locked
+uv run --locked python scripts/data/split_cc12m.py \
+  --data-dir /scratch/s5840767/clip/data/cc12m
+# Use existing COCO2017 images; provide the pinned Karpathy annotations locally:
+uv run --locked python scripts/data/setup_coco.py \
+  --data-dir /scratch/s5840767/clip/data/coco --protocol karpathy \
+  --skip-download --karpathy-json /path/to/dataset_coco.json
+```
+
+The splitter reads the verified `source.json` and `manifests/dataset.json`, writes
+`manifests/split.json`, and refuses to replace a different split. It does not
+extract, copy or download images. Seed 42 selects ten whole validation shards;
+[their exact IDs/counts/checksums are tracked](../configs/cc12m-holdout.json).
+Training shard order is sorted before native shuffling. Both model seeds use
+the same held-out split. Shard separation does not prove image deduplication.
+
+Karpathy source: [original annotation archive](https://cs.stanford.edu/people/karpathy/deepimagesent/caption_datasets.zip),
+member `dataset_coco.json`, SHA-256
+`2fd999220673258012acfb411a4e7e66af7d488050b2519b0badcc49b7600b8d`.
+With downloads enabled, `setup_coco.py --protocol karpathy` downloads that metadata
+and missing official COCO2017 image archives. `--skip-download` requires existing
+images/annotations. Image IDs map the COCO2014-derived split onto COCO2017 image
+files, avoiding a second image copy. All val/test files must exist before manifests
+are published. Existing custom CSV files are preserved as historical protocol.
+
 ## Run the fixed recipe
 
 ```bash
 bash scripts/train_cc12m.sh \
   --data-dir /scratch/s5840767/clip/data/cc12m \
-  --val-data /scratch/s5840767/clip/data/coco/manifests/validation.csv \
-  --name cc12m-rn50-v1-s42 --seed 42
+  --coco-val /scratch/s5840767/clip/data/coco/manifests/karpathy-val.json \
+  --name cc12m-rn50-v2-s42 --seed 42
 ```
 
 [The launcher](../scripts/train_cc12m.sh) accepts only data/run options:
-`--data-dir`, `--val-data`, `--name`, `--seed` (42/43), `--logs`, `--resume`.
+`--data-dir`, `--coco-val`, `--name`, `--seed` (42/43), `--logs`, `--resume`.
 The first three are required. Recipe overrides and dropout are rejected; changing
 an architectural or optimization setting defines a new experiment. Use the native
 `python -m uncertainty_clip.train` interface for separate research experiments.
 
-| Setting | Fixed v1 value |
+| Setting | Fixed v2 value |
 | --- | --- |
 | Model | RN50-quickgelu, both encoders trained from scratch |
 | Hardware profile | One 96 GB CUDA GPU; measured RTX PRO 6000 Blackwell Server Edition |
@@ -37,7 +68,7 @@ an architectural or optimization setting defines a new experiment. Use the nativ
 | Precision / clipping | CUDA AMP / no gradient clipping |
 | Seeds | Independent ordinary runs 42 and 43 |
 | Data sampling | Local TARs; native shard/sample shuffling; resampling off; no mixing |
-| Validation | Fixed COCO validation manifest, every epoch, monitoring only |
+| Validation | CC12M holdout loss and Karpathy COCO retrieval, every epoch; monitoring only |
 | Checkpoints | Every epoch plus latest; retain params.txt and code/lockfile revision |
 | Logs | Native logs and TensorBoard |
 | Resume | Explicit `--resume latest`; Slurm template requests this for fresh/resumed jobs |
@@ -50,7 +81,7 @@ reproduce eight-GPU BatchNorm or establish the released CC12M checkpoint's recip
 [pinned parameters](https://github.com/mlfoundations/open_clip/blob/v3.2.0/src/open_clip_train/params.py).
 
 `RN50` uses GELU in the text tower; `RN50-quickgelu` uses QuickGELU. Historical
-COCO quality experiments used RN50; current benchmark/production v1 use
+COCO quality experiments used RN50; current benchmark/production v2 use
 RN50-quickgelu. Keep the activation fixed across future matched comparisons.
 
 ## Input and evaluation protocol
@@ -61,10 +92,10 @@ All **2,176 TARs** passed SHA-256 verification; publisher metadata reports
 **10,968,539 pairs**, **1,182,794,567,680 bytes**. This verifies archive bytes,
 not corpus-wide decode health or an independently recounted number of valid pairs.
 
-`--data-dir` validates portable shard names/existence and the positive sample
-count in `manifests/dataset.json`. It ignores stored absolute `openclip_args`.
-Native `--dataset-type auto` selects TAR training and CSV validation separately;
-explicit `webdataset` would incorrectly force that reader on CSV validation.
+With `--diagnostics`, `--data-dir` uses disjoint train/validation lists from
+`manifests/split.json`, verifies the deterministic selection against the catalogue,
+and passes those inputs to native WebDataset loaders. The generic adapter without
+`--diagnostics` retains the unsplit dataset interface for research experiments.
 
 Native image training preprocessing uses bicubic random resized crops to 224,
 scale 0.9–1.0, aspect ratio 3/4–4/3, RGB and CLIP normalization. No extra flip,
@@ -72,20 +103,44 @@ colour jitter or grayscale augmentation is added. Validation uses resize/centre
 crop. Text is padded/truncated to 77 tokens. Keep the hosted images unchanged to
 preserve crop options. [Transforms](https://github.com/mlfoundations/open_clip/blob/v3.2.0/src/open_clip/transform.py).
 
-The current COCO preparer uses all train2017 images and shuffles val2017 with
-seed 42 into **1,000 validation / 4,000 test images**, one fixed caption/image.
-For CC12M training, use only validation for monitoring; final epoch 32 is the
-predeclared baseline endpoint. Keep test untouched during model/recipe decisions.
-This custom one-caption protocol is **not Karpathy/all-caption retrieval**.
-Train/evaluation image-overlap auditing remains necessary before clean published
-claims. The fixed validation manifest still needs preparation on Hábrók.
+**CC12M:** 2,166 training shards / **10,918,130 reported pairs**;
+10 validation shards / **50,409 pairs**. Native training rounding yields
+**10,664 updates/epoch**, **341,248 over 32 epochs**, nominally **10,919,936
+pairs/epoch**. Warmup spans about **0.938 epochs**. Worker-length rounding,
+rollover and skipped corrupt training records prevent an exact-once guarantee.
+Keep worker count, batch, sample count and schedule fixed across resumes.
 
-Native rounding with one GPU, eight workers and physical batch 1,024 produces
-**10,712 updates/epoch**, **342,784 across 32 epochs**, nominally **10,969,088
-pairs/epoch**. Warmup spans about **0.934 epochs**. Worker-length rounding,
-rollover and corrupt-sample handlers prevent an exact-once coverage guarantee.
-Keep worker count, batch, sample count and schedule unchanged when resuming.
-[Loader implementation](https://github.com/mlfoundations/open_clip/blob/v3.2.0/src/open_clip_train/data.py).
+**CC12M diagnostics:** native loader and deterministic validation preprocessing,
+single ordered worker stream, fixed batch 1,024: 49 full batches plus 233 pairs.
+Evaluation computes FP32 in-batch symmetric cross entropy without retaining all
+features or building a 50K×50K retrieval matrix. `full_batch_loss` is the primary
+consistent-negative-pool diagnostic; `loss` also includes the smaller final batch.
+Both are sample-weighted, and the actual decoded count must equal the manifest.
+A missing/corrupt validation sample causes failure rather than a silently changed
+pool. Both evaluations also run as a labelled preflight before the first optimizer
+update of a new/resumed process, catching bad held-out inputs before an epoch is spent. Train loss is sampled by native logging with random augmentation and
+training-mode BatchNorm; a gap to validation loss is not solely overfitting.
+
+**COCO:** fixed Karpathy **5,000 validation / 5,000 test images**, with every
+supplied caption (usually five, occasionally six). Multi-positive image→text
+retrieval counts any associated caption as correct; text→image uses its image.
+Metrics are R@1/5/10 in both directions over the full 5K image / ~25K caption pool,
+not averages over 1K folds. Published comparisons must match the exact caption
+pool; exactly-five-caption variants differ. Chunked scoring limits memory. COCO validation runs
+separately after held-out CC12M loss; the optimization loop stays native.
+Final epoch 32 remains the predeclared baseline endpoint; test is never loaded by
+the training command. Do not compare these scores directly with historical custom
+1K one-caption COCO results. CC12M/evaluation image-overlap auditing remains open.
+
+Native TensorBoard/logs retain sampled training loss, LR, logit scale, data waiting
+and throughput. Epoch diagnostics add sampled unscaled gradient norms (native
+logging cadence), attempted/completed updates, AMP skips/scale, GPU peak allocated
+and reserved memory and average throughput. Nonfinite training/validation loss
+fails immediately. Neither gradient clipping nor a new optimizer loop is added.
+Reports append to `<run>/checkpoints/diagnostics.jsonl` and TensorBoard. The saved
+`training-recipe.json` records split/COCO manifest hashes and optimization settings;
+changed settings are rejected before resumed updates. Full CUDA/AMP verification
+on the target node remains pending; local CPU integration and resume pass.
 
 ## Measured feasibility and estimates
 
@@ -101,11 +156,13 @@ native logs contained no nonfinite losses. Input wait was **0.06–0.45%**.
 | 128 × 8 | 917.1 / 11.40 | 852.1 / 14.03 | 4.43 / 4.77 |
 | 256 × 1 | 1,112.4 / 20.91 | 1,040.6 / 26.14 | 3.65 / 3.90 |
 | 512 × 1 | 1,081.4 / 40.02 | 1,009.3 / 50.38 | 3.76 / 4.02 |
-| **1,024 × 1: baseline v1** | **1,062.2 / 78.16** | 962.0 / 94.10 | **3.82** / 4.22 |
+| **1,024 × 1: baseline v2** | **1,062.2 / 78.16** | 962.0 / 94.10 | **3.82** / 4.22 |
 
-Baseline v1 projects to **3.82 compute-days/model**, **7.65 sequential days for
-two baselines**, or **3.82 days on two independently available equal GPUs**.
-Formula: `reported pairs × epochs / measured pairs/s`. Excludes queue delays,
+For the reduced v2 training count, the same measured rate projects to **3.81
+compute-days/model**, **7.61 sequential days for two baselines**, or **3.81 days
+on two independently available equal GPUs**. The table retains full-corpus v1
+projections for historical comparison.
+Formula: `training pairs × epochs / measured pairs/s` (rounded loader budget is slightly larger). Excludes queue delays,
 validation, checkpointing, interruptions and sustained-I/O variability. Short
 benchmarks establish feasibility, not long-run stability or final accuracy.
 Dropout's 94.10 GiB leaves little memory margin and is not the selected third model.
@@ -139,7 +196,7 @@ sbatch scripts/slurm/habrok_train_cc12m.sbatch 42
 ```
 
 The template requests one `rtx_pro_6000`, 12 CPUs and 64 GB host RAM. Set
-`CLIP_DATA_ROOT`, `CLIP_VAL_DATA`, `CLIP_LOGS` or `CLIP_PYTHON` for site paths.
+`CLIP_DATA_ROOT`, `CLIP_COCO_VAL`, `CLIP_LOGS` or `CLIP_PYTHON` for site paths.
 GPU type/partition availability and queues remain scheduler constraints.
 It checks environment and validation availability before model launch. Nothing
 is submitted automatically by installing or invoking tests.
@@ -165,10 +222,43 @@ large batch. A deterministic toy check isolates that last distinction; it is not
 proof of a cause for earlier COCO degradation, which used accumulation 1.
 [Check](assets/accumulation-check.json),
 [native loop](https://github.com/mlfoundations/open_clip/blob/v3.2.0/src/open_clip_train/train.py).
-RN50 visual gradient checkpointing is not implemented natively. Production v1
+RN50 visual gradient checkpointing is not implemented natively. Production v2
 uses accumulation 1; research MC runs remain single-process and explicitly named.
 
 Before selecting model three, compare no dropout, current spatial dropout and a
 small late-feature candidate under matched data/activation/batch/schedule and
 seeds; evaluate accuracy, NLL, calibration and risk–coverage together. No full
 MC pretraining is approved by this recipe.
+
+## Final COCO test (only after recipe/model decisions)
+
+```bash
+uv run --locked python -m uncertainty_clip.evaluate \
+  --model RN50-quickgelu --checkpoint runs/cc12m-rn50-v2-s42/checkpoints/epoch_32.pt \
+  --coco-data /scratch/s5840767/clip/data/coco/manifests/karpathy-test.json \
+  --split test --output runs/cc12m-rn50-v2-s42/coco-test.json
+```
+
+This standalone evaluator is for ordinary CLIP, not MC inference. It loads a local
+checkpoint strictly and uses the same deterministic preprocessing and all-caption
+metrics as monitoring. No pretrained weights are downloaded.
+
+## Preparation status
+
+Local tests exercise real tiny CLIP training from TARs, both validation paths,
+checkpoint saving, interrupted/resumed native optimization and changed-recipe
+rejection. Real pinned metadata determines the committed holdout and epoch counts.
+On 19 December, Hábrók SSH rejected noninteractive authentication; no remote
+manifests were generated and no full training was submitted in this update.
+After restoring SSH, prepare the manifests and run this check in an allocated GPU
+job before submitting a full run (small local fixtures, no corpus download):
+
+```bash
+CLIP_TEST_DEVICE=cuda uv run --locked python -m unittest discover \
+  -s tests -p test_diagnostics.py -v
+```
+
+This exercises CUDA/AMP with tiny CLIP; full RN50 GPU capacity and real local-TAR
+throughput were measured in the earlier benchmark. It is not a full-corpus decode
+audit or a convergence test. Duplicate-image and CC12M/COCO overlap audits remain
+separate unresolved evaluation checks.

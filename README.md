@@ -6,7 +6,7 @@ and training loop. Project code handles dataset preparation and a small dropout
 adapter. The research goal is uncertainty estimation; large-scale pretraining
 supports that goal.
 
-## Current state — 18 December 2026
+## Current state — 19 December 2026
 
 - **Target:** three RN50 models; two ordinary seeds (42/43) are fixed. The third
   model remains undecided; the current dropout recipe is not selected for production.
@@ -119,18 +119,23 @@ For prepared CC12M, one dataset directory supplies the native TAR paths/count:
 ```bash
 bash scripts/train_cc12m.sh \
   --data-dir /scratch/s5840767/clip/data/cc12m \
-  --val-data /scratch/s5840767/clip/data/coco/manifests/validation.csv \
-  --name cc12m-rn50-v1-s42 --seed 42
+  --coco-val /scratch/s5840767/clip/data/coco/manifests/karpathy-val.json \
+  --name cc12m-rn50-v2-s42 --seed 42
 ```
 
-Recipe **cc12m-rn50-baseline-v1** fixes RN50-quickgelu, physical batch **1,024**,
+Recipe **cc12m-rn50-baseline-v2** fixes RN50-quickgelu, physical batch **1,024**,
 accumulation **1**, eight workers, **32 epochs**, AdamW LR **5e-4**, weight decay
 **0.1**, **10,000** warmup updates and cosine decay, with CUDA AMP. It targets a
 **96 GB GPU**; it is not a recipe for a 24 GB card. The launcher accepts only
 required data/validation/name plus seed (42/43), logs and resume options.
 It rejects dropout and recipe overrides. This is a fixed experiment rather than
 a demonstrated optimum. [Protocol, evidence and Slurm/resume instructions](docs/training.md).
-The fixed COCO validation manifest must be prepared before full training.
+Before full training, run `scripts/data/split_cc12m.py` on the prepared dataset
+and `scripts/data/setup_coco.py --protocol karpathy` (use `--skip-download` and
+`--karpathy-json` for existing local data). [Preparation commands](docs/training.md).
+The fixed CC12M holdout has **50,409 pairs**; training retains **10,918,130**.
+Every epoch reports held-out loss, optimizer/AMP/gradient/memory diagnostics and
+COCO Karpathy all-caption retrieval. Optimization stays in native OpenCLIP.
 
 The adapter accepts native OpenCLIP arguments. `--mc-dropout 0.1` enables the
 current experimental visual dropout recipe, trained from scratch on a single
@@ -143,10 +148,10 @@ Resume is explicit with `--resume latest`; no dataset is selected automatically.
 MC runs require `--name` so their dropout recipe can be saved and checked.
 Use `uv run python -m uncertainty_clip.train --help` for native training options.
 
-The current COCO setup uses all 118,287 train2017 images and a seeded split of
-val2017 into 1,000 validation/4,000 test images, with one fixed caption per image.
-This differs from standard Karpathy/all-caption retrieval. Historical MC report
-protocols are described separately in the research documents.
+COCO setup retains the old custom CSV protocol by default for historical pilots.
+Production v2 uses `--protocol karpathy`: 5K validation / 5K test images, all
+captions, resolved against existing COCO2017 files. Test is excluded from training
+monitoring. Historical MC results retain their original custom evaluation protocol.
 
 ## Hábrók dataset preparation
 
@@ -170,8 +175,8 @@ were removed before submission; COCO was retained for evaluation.
 
 The reserved Hábrók RTX PRO 6000 benchmark passed all eight ordinary/dropout
 conditions on real local CC12M. Selected physical batch 1,024 measured **1,062.2
-pairs/s**, **78.16 GiB reserved**, projecting to **3.82 compute-days per baseline**
-or **7.65 days for two sequential runs**. Queue, validation, checkpointing and
+pairs/s**, **78.16 GiB reserved**, projecting to approximately **3.81 compute-days per baseline**
+or **7.61 days for two sequential runs** after excluding the new holdout. Queue, validation, checkpointing and
 interruptions add time. Input wait was below 1%; the local TAR pipeline kept up.
 The dropout case reserved 94.1 GiB and remains experimental. Full pretraining
 has not started. [Tracked evidence and limitations](docs/training.md).

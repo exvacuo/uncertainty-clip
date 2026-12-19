@@ -1,0 +1,70 @@
+{
+  "repo": "pixparse/cc12m-wds",
+  "revision": "796118f2eabdb9984f23f7f15d1e74d388612fc6",
+  "method": "whole-shard-holdout",
+  "seed": 42,
+  "validation": [
+    {
+      "name": "cc12m-train-0102.tar",
+      "samples": 5041,
+      "sha256": "f728f6a234ae18d2ee783e5c085b884e10a34a205b46b3c17c9694af89304f79"
+    },
+    {
+      "name": "cc12m-train-0130.tar",
+      "samples": 5041,
+      "sha256": "46176e8712cd2f69517e0dbb7b455ebdf406c0639337c7bb0d727b2f61e4de18"
+    },
+    {
+      "name": "cc12m-train-0356.tar",
+      "samples": 5041,
+      "sha256": "a2531c944b7334dd29dd10f78b7d40c1a4fdf2af7d812a1f6855f2c3c84a7f51"
+    },
+    {
+      "name": "cc12m-train-0419.tar",
+      "samples": 5041,
+      "sha256": "64d4c9d20bd8a69da8c41845efb06a607970f1a8d319d5ee0a50734d63d1aa38"
+    },
+    {
+      "name": "cc12m-train-0456.tar",
+      "samples": 5041,
+      "sha256": "8a26b03c7f7f42c418d3863636dc9a343d3130b6f780b166a1d24acaf22864c0"
+    },
+    {
+      "name": "cc12m-train-0571.tar",
+      "samples": 5041,
+      "sha256": "b21470a4d7a67503a10a2b50744480a34e0c54e822314907a562629c5be26fab"
+    },
+    {
+      "name": "cc12m-train-0914.tar",
+      "samples": 5041,
+      "sha256": "5909898b6dacc130dea1f7c888e8cf2d37556a423041ed517b366a3ddbec9557"
+    },
+    {
+      "name": "cc12m-train-1003.tar",
+      "samples": 5041,
+      "sha256": "a0453cfbce3ef3cb7b0187e1f34a7cdc22d8e0341edf4f57441d5495045e1d07"
+    },
+    {
+      "name": "cc12m-train-1126.tar",
+      "samples": 5041,
+      "sha256": "eae92e48c917ae9021fa61648dc34d348dab75241576f4e187557ba47ed69d9e"
+    },
+    {
+      "name": "cc12m-train-1728.tar",
+      "samples": 5040,
+      "sha256": "36be265a8ecca85e3a8ac8c2aa52e6440c0a5a6fac53a3e4d9c4a1177fe2345b"
+    }
+  ],
+  "train_samples": 10918130,
+  "validation_samples": 50409,
+  "train_shards": 2166,
+  "geometry": {
+    "physical_batch": 1024,
+    "workers": 8,
+    "updates_per_epoch": 10664,
+    "total_updates_32_epochs": 341248,
+    "warmup_updates": 10000,
+    "nominal_pairs_per_epoch": 10919936
+  },
+  "train_selection": "All shards in the pinned source catalogue except the listed validation shards"
+}

@@ -1,6 +1,6 @@
 # Project progress
 
-Updated **18 December 2026**.
+Updated **19 December 2026**.
 
 ## Current status
 
@@ -34,7 +34,7 @@ Updated **18 December 2026**.
   offline checks and native OpenCLIP input manifests.
 - Removed obsolete experiment runners, legacy launchers and old Hábrók run files;
   retained reports, configurations and source snapshots.
-- **46 tests passed**, covering manifest-driven training inputs, fixed recipe
+- **52 tests passed**, covering manifest-driven training inputs, fixed recipe
   enforcement, dataset interfaces, native training/resume, CLI exit status and fixtures.
 - Checked real CC12M TAR training plus CSV validation on Hábrók with tiny ordinary
   and dropout-enabled CLIP models; both encoders and temperature updated with finite values.
@@ -142,13 +142,31 @@ Details and engineering evidence: [training audit](training.md),
 - Added tracked compact [benchmark](assets/training-benchmark.json) and
   [dropout](assets/mc-dropout-results.json) evidence for remote readers.
 
+## Training diagnostics — 19 December
+
+- Prepared baseline v2 with a deterministic 10-shard CC12M holdout: **50,409 pairs**;
+  **10,918,130 training pairs** remain. Split IDs/counts/hashes are tracked in
+  [configuration](../configs/cc12m-holdout.json); no image extraction or copying.
+- Added streaming held-out loss, fixed validation negatives, strict decode-count
+  checks, sampled gradient norms, AMP update/skip counters and GPU memory diagnostics.
+- Added pinned Karpathy preparation using existing COCO2017 images and bounded
+  all-caption retrieval. Historical custom evaluation reports remain unchanged.
+- Passed native tiny-CLIP TAR training, both validations, simulated interruption,
+  checkpoint resume and changed-recipe rejection.
+- v2 geometry: **10,664 updates/epoch**, **341,248 total**; approximately **3.81
+  compute-days per model**, excluding monitoring/queue/checkpoint overhead.
+- Remote preparation is blocked by Hábrók SSH authentication. No full training
+  launched. Target-GPU/AMP smoke check and image-overlap audits remain pending.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.
 - [x] Confirm all CC12M shards downloaded, verified and recorded in the final manifest.
 - [x] Measure local reference-model input delivery on Hábrók.
 - [x] Complete reserved-GPU larger-batch measurements and verify native updates.
-- [ ] Define disjoint validation/test splits and train/evaluation overlap checks.
+- [x] Define fixed CC12M holdout and Karpathy validation/test preparation.
+- [ ] Generate the manifests on Hábrók and verify the full path on the target GPU.
+- [ ] Audit duplicate images across CC12M splits and overlap with evaluation images.
 - [ ] Compare ordinary RN50, existing spatial dropout and a smaller dropout intervention.
 - [x] Fix baseline v1 batch, accumulation, optimizer and warmup recipe.
 - [x] Freeze the two ordinary seeds and add a fixed recipe plus Slurm/resume template.

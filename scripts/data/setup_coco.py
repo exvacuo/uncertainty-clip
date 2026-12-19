@@ -5,6 +5,8 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import csv
+import hashlib
+import os
 import json
 import random
 import tempfile
@@ -132,6 +134,71 @@ def prepare_manifests(data_dir, output, validation_size=1000,
         print(f"Saved {count} images to {output / f'{split}.csv'}", flush=True)
 
 
+KARPATHY_URL = "https://cs.stanford.edu/people/karpathy/deepimagesent/caption_datasets.zip"
+KARPATHY_SHA256 = "2fd999220673258012acfb411a4e7e66af7d488050b2519b0badcc49b7600b8d"
+
+
+def prepare_karpathy(data_dir, output, annotation_path, expected_size=5000):
+    """Map fixed COCO2014 image IDs to existing COCO2017 files; keep all captions."""
+    payload = annotation_path.read_bytes()
+    source_hash = hashlib.sha256(payload).hexdigest()
+    # Local fixtures may use a smaller expected_size; real preparation pins the source.
+    if expected_size == 5000 and source_hash != KARPATHY_SHA256:
+        raise ValueError("Karpathy annotation checksum differs from the pinned release")
+    images = json.loads(payload)['images']
+    all_ids = [row['cocoid'] for row in images]
+    if len(all_ids) != len(set(all_ids)):
+        raise ValueError("Duplicated COCO image IDs in split annotations")
+    manifests = {}
+    for split in ('val', 'test'):
+        selected = sorted((row for row in images if row['split'] == split), key=lambda row: row['cocoid'])
+        if len(selected) != expected_size:
+            raise ValueError(f"Expected {expected_size} images in Karpathy {split}")
+        rows = []
+        for row in selected:
+            image_id = row['cocoid']
+            matches = [data_dir / 'images' / folder / f'{image_id:012d}.jpg'
+                       for folder in ('train2017', 'val2017')]
+            matches = [path for path in matches if path.is_file()]
+            if len(matches) != 1:
+                raise FileNotFoundError(f"Need exactly one COCO2017 file for image ID {image_id}")
+            captions = [sentence['raw'] for sentence in row['sentences']]
+            if len(captions) < 5 or any(not caption.strip() for caption in captions):
+                raise ValueError(f"Missing captions for image {image_id}")
+            rows.append({'image_id': image_id, 'filepath': os.path.relpath(matches[0], output),
+                         'captions': captions})
+        manifests[split] = {'protocol': 'coco-karpathy-all-captions', 'split': split,
+                            'source': KARPATHY_URL, 'source_sha256': source_hash, 'images': rows}
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.karpathy-', dir=output) as temporary:
+        for split, manifest in manifests.items():
+            (Path(temporary) / f'karpathy-{split}.json').write_text(json.dumps(manifest, indent=2) + '\n')
+        for split in manifests:
+            (Path(temporary) / f'karpathy-{split}.json').replace(output / f'karpathy-{split}.json')
+    print(f"Karpathy ready: {expected_size} validation and {expected_size} test images; all captions")
+
+
+def karpathy_annotations(data_dir, supplied, offline):
+    if supplied:
+        return supplied.expanduser().resolve()
+    destination = data_dir / 'annotations/dataset_coco.json'
+    if destination.exists() or offline:
+        return destination
+    cache = data_dir / '.downloads'
+    cache.mkdir(parents=True, exist_ok=True)
+    archive = cache / 'caption_datasets.zip'
+    subprocess.run(['curl', '--fail', '--location', '--retry', '3', '--output', str(archive),
+                    KARPATHY_URL], check=True)
+    with zipfile.ZipFile(archive) as zipped:
+        payload = zipped.read('dataset_coco.json')
+    if hashlib.sha256(payload).hexdigest() != KARPATHY_SHA256:
+        raise ValueError('Karpathy annotation checksum mismatch')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(payload)
+    archive.unlink()
+    return destination
+
+
 def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
@@ -145,6 +212,9 @@ def main(arguments=None):
                         help="Concurrent archive downloads and extraction workers")
     parser.add_argument("--split", choices=("train", "validation", "val", "all"), default="all",
                         help="Source split; validation (alias val) produces validation.csv and test.csv")
+    parser.add_argument("--protocol", choices=("custom", "karpathy"), default="custom",
+                        help="Karpathy writes all-caption JSON manifests; custom preserves the earlier CSV protocol")
+    parser.add_argument("--karpathy-json", type=Path, help="Existing pinned dataset_coco.json")
     parser.add_argument("--validation-size", type=int, default=1000)
     parser.add_argument("--extra-train-csv", type=Path,
                         help="Append pairs with paths relative to this manifest; use a separate --manifest-dir for mixed data")
@@ -155,6 +225,8 @@ def main(arguments=None):
     parser.add_argument("--dry-run", action="store_true",
                         help="Show plan without network access or file changes")
     args = parser.parse_args(arguments)
+    if args.protocol == "karpathy" and args.split != "all":
+        parser.error("Karpathy evaluation needs --split all (IDs span COCO2017 image folders)")
     if args.validation_size < 1:
         parser.error("validation size must be positive")
     if args.workers < 1:
@@ -174,6 +246,8 @@ def main(arguments=None):
     splits = (["train"] if "train" in sources else []) + (["validation", "test"] if "val" in sources else [])
     print(f"COCO dataset root: {data_dir}", flush=True)
     if args.dry_run:
+        if args.protocol == "karpathy":
+            print("Prepare fixed Karpathy validation/test JSON with all captions; metadata SHA256 pinned")
         if not args.skip_download:
             for url, split in downloads:
                 target = data_dir / "images" / f"{split}2017" if split else data_dir / "annotations"
@@ -190,8 +264,11 @@ def main(arguments=None):
                            for url, split in downloads]
                 for future in futures:
                     future.result()
-        prepare_manifests(data_dir, output, args.validation_size, sources,
-                          args.extra_train_csv.expanduser().resolve() if args.extra_train_csv else None)
+        if args.protocol == "karpathy":
+            prepare_karpathy(data_dir, output, karpathy_annotations(data_dir, args.karpathy_json, args.skip_download))
+        else:
+            prepare_manifests(data_dir, output, args.validation_size, sources,
+                              args.extra_train_csv.expanduser().resolve() if args.extra_train_csv else None)
     except KeyboardInterrupt:
         print("\nInterrupted. Rerun the same command to resume.", file=sys.stderr)
         return 130
