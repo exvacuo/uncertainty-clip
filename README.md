@@ -1,198 +1,196 @@
 # Uncertainty estimation with CLIP
 
-Study uncertainty in RN50 CLIP using independent models and Monte Carlo dropout.
-OpenCLIP supplies the native model, preprocessing, contrastive loss, optimizer
-and training loop. Project code handles dataset preparation and a small dropout
-adapter. The research goal is uncertainty estimation; large-scale pretraining
-supports that goal.
+Research on image–text and zero-shot uncertainty using independent CLIP models
+and Monte Carlo dropout. Training uses **native OpenCLIP**; project code prepares
+data, defines held-out splits and evaluates retrieval.
 
-## Current state — 19 December 2026
+## Current status — 19 December 2026
 
-- **Target:** three RN50 models; two ordinary seeds (42/43) are fixed. The third
-  model remains undecided; the current dropout recipe is not selected for production.
-- **Data direction:** CC12M alone, stored locally as WebDataset TAR shards on Hábrók.
-  SSH access is restored. The scratch filesystem reports **2.5 T**; the user
-  reports a one-million-file allowance. CC12M preparation completed successfully
-  as job **35869091**: all 2,176 TARs verified and the final manifest is ready.
-- **Completed:** COCO baseline/dropout comparisons, 20-/100-pass MC evaluation,
-  compression sensitivity tests, hosted-streaming checks and workstation benchmarks.
-- **Result:** the current dropout recipe substantially reduces COCO retrieval
-  accuracy. It is experimental and needs a controlled follow-up before full training.
-- **Not completed:** full CC12M/YFCC pretraining, a validated final dropout recipe,
-  RN50 ensemble aggregation, or transferable uncertainty calibration.
-- **Training:** one run per invocation through `python -m uncertainty_clip.train`.
-  The automatic three-baseline launcher has been removed; the final dropout
-  architecture remains under evaluation.
+- **Configured baseline:** `RN50-quickgelu`, trained from scratch on CC12M. Two
+  ordinary runs use seeds **42/43**. The intended third model is undecided.
+- **Data downloaded:** pinned `pixparse/cc12m-wds`, **2,176 verified TARs**, about
+  **1.183 TB**, **10,968,539 publisher-reported image–caption pairs** on Hábrók.
+- **Fixed split:** **10,918,130 training pairs** in 2,166 shards; **50,409 held-out
+  pairs** in ten shards. Split preparation is implemented; remote manifest
+  existence has not been confirmed. [Exact holdout](configs/cc12m-holdout.json).
+- **Validation:** held-out CC12M contrastive loss and COCO Karpathy all-caption
+  retrieval each epoch. COCO test is excluded from training monitoring.
+- **Training has not started.** The latest SSH attempt failed university
+  authentication. Remote input preparation and the CUDA/AMP smoke check remain pending.
+- **MC dropout is experimental.** Our RN50 modification hurt COCO accuracy;
+  neither its full-scale training recipe nor transferable calibration is validated.
 
-## Research documents
+## Install
 
-| Document | What it answers |
-| --- | --- |
-| [Dataset comparison](docs/dataset-comparison.md) | Why CC12M; published RN50 results; storage, recipes and measured compute projections |
-| [WebDataset](docs/webdataset.md) | Verified hosted image sources; shards, shuffle buffers and batches; local loading on Hábrók |
-| [Training audit](docs/training.md) | Fixed baseline recipe, parameter review, data compatibility and measured training estimates |
-| [MC Dropout](docs/mc-dropout.md) | Theory, published precedents, our exact architecture, results and unresolved causes of degradation |
-| [Project progress](docs/progress.md) | Completed work, findings, decisions, blockers and next steps |
-
-## Setup and layout
-
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+Python **3.11+**, [uv](https://docs.astral.sh/uv/), and a CUDA GPU for training.
+Dependencies are locked to OpenCLIP **3.2.0** and PyTorch **2.8.0**.
 
 ```bash
 uv sync --locked
 ```
 
-Dependencies include OpenCLIP 3.2.0 and PyTorch 2.8.0. The package is installed
-from `src/` in editable mode. Default training uses CUDA; tests use small CPU fixtures.
+## Prepare the training inputs
 
-```text
-src/uncertainty_clip/     Native trainer adapter, RN50 dropout, image preparation helpers
-scripts/data/            CC12M/COCO/YFCC preparation; ImageNet placeholder
-tests/                  Dataset, packaging, dropout and training/resume checks
-docs/                   Research documents and supporting figures
-data/                   Local datasets and manifests (gitignored)
-runs/                   Experimental evidence and checkpoints (gitignored)
-```
-
-## Existing entry points
-
-Inspect dataset preparation without downloads:
+Run from the repository root on Hábrók. Reuse the downloaded TARs; do not extract
+CC12M images or download the corpus again just to create the split.
 
 ```bash
-uv run python scripts/data/setup_coco.py --dry-run
-uv run python scripts/data/setup_yfcc15m.py --dry-run
-uv run python scripts/data/setup_cc12m.py --dry-run
+export CLIP_DATA_ROOT="/scratch/$USER/clip/data"
+uv run --locked python scripts/data/split_cc12m.py \
+  --data-dir "$CLIP_DATA_ROOT/cc12m"
 ```
 
-COCO, YFCC and CC12M share these options:
+The splitter uses the verified catalogue and dataset manifest, keeps the TARs
+unchanged, and writes portable train/validation lists to `manifests/split.json`.
+It refuses to overwrite a different split. Both model seeds use the same holdout.
 
-| Flag | Meaning |
+Prepare COCO Karpathy validation/test manifests from existing COCO2017 images
+and the pinned `annotations/dataset_coco.json`:
+
+```bash
+uv run --locked python scripts/data/setup_coco.py \
+  --data-dir "$CLIP_DATA_ROOT/coco" --protocol karpathy --skip-download
+```
+
+If images or annotations are missing, omit `--skip-download` to fetch them.
+`--karpathy-json PATH` can select an existing copy of the pinned annotations.
+The preparer maps original Karpathy image IDs to existing COCO2017 files and
+preserves all supplied captions. It writes **5K validation / 5K test** JSON
+manifests. Its default `custom` protocol retains the historical one-caption CSV
+workflow; full CC12M training uses **`--protocol karpathy`**.
+
+If preparing CC12M on a new filesystem, use the reproducible downloader explicitly:
+
+```bash
+uv run --locked python scripts/data/setup_cc12m.py --dry-run
+# Only when a new dataset copy is needed:
+uv run --locked python scripts/data/setup_cc12m.py --data-dir /allocated/path/cc12m --workers 8
+```
+
+The downloader pins revision `796118f2eabdb9984f23f7f15d1e74d388612fc6`, resumes
+partial transfers and verifies SHA-256 checksums. `--skip-download --verify`
+rehashes existing files. Source counts are publisher metadata, not an independent
+decode audit. [Storage, sources and format](docs/webdataset.md).
+
+## Train the ordinary baseline
+
+The fixed launcher is [scripts/train_cc12m.sh](scripts/train_cc12m.sh):
+
+| Setting | `cc12m-rn50-baseline-v2` |
 | --- | --- |
-| `--data-dir PATH` | Dataset root; default `<repository>/data/<dataset>` |
-| `--manifest-dir PATH` | Generated manifests; default `<data-dir>/manifests` |
-| `--workers N` | Download/preparation concurrency; default 4 |
-| `--skip-download` | Use existing local data without network access |
-| `--dry-run` | Show the plan without network access or file changes |
+| Model | RN50-quickgelu; image and text encoders trained from scratch |
+| Batch / accumulation | Physical **1,024**, accumulation **1**, one GPU |
+| Epochs / workers | **32 / 8** |
+| Optimizer | AdamW, LR **5e-4**, weight decay **0.1**, betas **0.9/0.999**, epsilon **1e-8** |
+| Schedule | **10,000 update** warmup, cosine decay |
+| Precision | CUDA AMP; no added dropout or gradient clipping |
+| Validation / checkpoints | Every epoch; checkpoints also retain latest |
 
-Dataset-specific flags remain separate: COCO `--split train/validation/all`,
-YFCC `--count`, CC12M `--shards` and `--verify`. Legacy `--output` remains accepted
-for COCO/YFCC, but new commands use `--manifest-dir` consistently as a directory.
-ImageNet remains a placeholder with `--data-dir` and `--dry-run` only.
+This hardware profile targets a **96 GB GPU**. The RTX PRO 6000 benchmark measured
+**1,062 pairs/s** and **78.16 GiB reserved** at batch 1,024. The reduced training
+split projects to **3.81 compute-days/model**, **7.61 days for two sequential runs**,
+excluding queues, evaluation, checkpointing and interruptions. These are short-run
+projections, not a completed training result or a convergence guarantee.
+[Benchmark evidence](docs/assets/training-benchmark.json).
 
-CC12M setup downloads the pinned pixparse release directly as TAR shards, with
-resumable transfers and SHA-256 verification. It keeps images/captions packed
-and unchanged. Choose the destination explicitly before running a download:
-
-```bash
-uv run python scripts/data/setup_cc12m.py --data-dir /allocated/path/cc12m --workers 8
-```
-
-Use `--shards 0 1` for a selected subset, `--workers 4` for download concurrency,
-and `--skip-download --verify` to rehash existing files offline. `source.json`
-records pinned checksums/counts; `manifests/dataset.json` records the verified selection
-and native OpenCLIP arguments. Subset counts come from publisher metadata.
-Completed downloads resume without rehashing unless `--verify` is given; changed
-files are rechecked. The command keeps a 50 GB free-disk reserve by default;
-check your user quota as well as filesystem space. A failed transfer preserves
-partial files and does not publish an incomplete training manifest.
-
-COCO setup downloads official images/annotations and writes CSV manifests. The
-older YFCC command recovers loose images from Flickr URLs; it is **not the planned
-CC12M shard workflow**. The earlier YFCC ZIP/compression experiment is no longer
-an active setup command; compression was not validated through matched training.
-ImageNet preparation remains a placeholder.
-
-Run one model with explicit dataset inputs and native OpenCLIP options:
+After preparing inputs, submit **one** run from the repository root:
 
 ```bash
-uv run python -m uncertainty_clip.train \
-  --train-data data/coco/manifests/train.csv \
-  --val-data data/coco/manifests/validation.csv \
-  --name rn50-baseline-42 --seed 42 --epochs 1 --batch-size 128
+sbatch scripts/slurm/habrok_train_cc12m.sbatch 42
 ```
 
-This is a one-epoch example, not the final CC12M recipe. For prepared CC12M,
-`manifests/dataset.json` contains the exact native WebDataset input arguments.
+The job requests one RTX PRO 6000, 12 CPUs, 64 GB host RAM and 71 hours. It checks
+for the environment and manifests before starting. Set `CLIP_DATA_ROOT`,
+`CLIP_COCO_VAL`, `CLIP_LOGS` or `CLIP_PYTHON` to change site paths.
 
-For prepared CC12M, one dataset directory supplies the native TAR paths/count:
+A full run exceeds one job's wall limit. Re-submit after the previous job ends:
+it resumes the latest completed epoch under the same run name. **Keep the total
+schedule at 32 epochs** across submissions. A partial interrupted epoch is rerun;
+native checkpoints do not preserve exact mid-epoch worker/RNG state. Seed **43**
+starts the second independent baseline. Never run two jobs against one run name.
+
+For an already allocated GPU, the same recipe can run directly:
 
 ```bash
 bash scripts/train_cc12m.sh \
-  --data-dir /scratch/s5840767/clip/data/cc12m \
-  --coco-val /scratch/s5840767/clip/data/coco/manifests/karpathy-val.json \
+  --data-dir "$CLIP_DATA_ROOT/cc12m" \
+  --coco-val "$CLIP_DATA_ROOT/coco/manifests/karpathy-val.json" \
   --name cc12m-rn50-v2-s42 --seed 42
 ```
 
-Recipe **cc12m-rn50-baseline-v2** fixes RN50-quickgelu, physical batch **1,024**,
-accumulation **1**, eight workers, **32 epochs**, AdamW LR **5e-4**, weight decay
-**0.1**, **10,000** warmup updates and cosine decay, with CUDA AMP. It targets a
-**96 GB GPU**; it is not a recipe for a 24 GB card. The launcher accepts only
-required data/validation/name plus seed (42/43), logs and resume options.
-It rejects dropout and recipe overrides. This is a fixed experiment rather than
-a demonstrated optimum. [Protocol, evidence and Slurm/resume instructions](docs/training.md).
-Before full training, run `scripts/data/split_cc12m.py` on the prepared dataset
-and `scripts/data/setup_coco.py --protocol karpathy` (use `--skip-download` and
-`--karpathy-json` for existing local data). [Preparation commands](docs/training.md).
-The fixed CC12M holdout has **50,409 pairs**; training retains **10,918,130**.
-Every epoch reports held-out loss and COCO Karpathy all-caption retrieval.
-Training, backward, optimizer, AMP handling and training logs stay native OpenCLIP.
+Only data/run options are accepted; the fixed launcher rejects recipe overrides
+and dropout. Use `--resume latest` explicitly for direct-launch resume.
 
-The adapter accepts native OpenCLIP arguments. `--mc-dropout 0.1` enables the
-current experimental visual dropout recipe, trained from scratch on a single
-GPU/process. It is not a recommendation to launch full pretraining.
+## What the project adds to OpenCLIP
 
-Project defaults are only **RN50**, logs under `runs/`, and the CSV column/separator
-conventions. All training settings use native OpenCLIP defaults unless explicitly
-passed: choose epochs, batch, optimizer, warmup and schedule for the experiment.
-Resume is explicit with `--resume latest`; no dataset is selected automatically.
-MC runs require `--name` so their dropout recipe can be saved and checked.
-Use `uv run python -m uncertainty_clip.train --help` for native training options.
+- `train.py`: manifest inputs and the optional experimental dropout adapter.
+- `evaluate.py`: streaming CC12M held-out loss and multi-caption COCO retrieval;
+  also evaluates saved ordinary checkpoints independently.
+- `splits.py`: fixed, disjoint shard lists; no image duplication or extraction.
+- **Native OpenCLIP:** training loop, loss, optimizer, backward, AMP, training logs,
+  TensorBoard and checkpoint/resume. There is no custom training diagnostics module.
 
-COCO setup retains the old custom CSV protocol by default for historical pilots.
-Production v2 uses `--protocol karpathy`: 5K validation / 5K test images, all
-captions, resolved against existing COCO2017 files. Test is excluded from training
-monitoring. Historical MC results retain their original custom evaluation protocol.
+Validation uses a fixed-order stream and batch size. Reports are written to
+`<run>/checkpoints/validation.jsonl` and TensorBoard. Native training logs include
+sampled loss, LR, logit scale, throughput and input waiting. The native CLI remains
+available through `uv run --locked python -m uncertainty_clip.train --help`.
 
-## Hábrók dataset preparation
+## Model choice and uncertainty findings
 
-From the repository root, submit the reproducible CPU-only download job:
+**RN50 is an established CLIP backbone**, released by
+[OpenAI](https://github.com/openai/CLIP) and trained on YFCC15M by
+[OpenCLIP](https://github.com/mlfoundations/open_clip/blob/v0.2-weights/README.md).
+It is a defensible research baseline; this does not establish that it is the best
+backbone for our uncertainty method. OpenCLIP's current highlighted releases
+include ViT and ConvNeXt families. [Model overview](https://github.com/mlfoundations/open_clip).
 
-```bash
-sbatch scripts/slurm/habrok_prepare_cc12m.sbatch
-```
+`RN50-quickgelu` keeps CLIP's modified ResNet-50 visual encoder and uses QuickGELU
+in the text transformer. It matches the original activation convention used by
+our reference and timings. It is not a dropout model or a proven improvement over
+GELU; modern native PyTorch GELU can be faster. Historical COCO pilots used `RN50`
+with GELU, so new architecture comparisons must keep the activation matched.
+[Activation notes](https://github.com/mlfoundations/open_clip#pretrained-models).
 
-It runs the same CC12M command with eight workers, writes to
-`/scratch/$USER/clip/data/cc12m`, and requests four CPUs, 4 GB RAM and a 12-hour
-limit. Set `CLIP_DATA_ROOT` to change the parent dataset directory. No GPU or
-model training is requested. Re-running resumes verified/partial downloads.
+Our **51-site visual spatial-dropout** pilot on COCO produced:
 
-The 17 December submission is job **35869091**; its exact script snapshots and
-hashes are retained on Hábrók under `clip/jobs/cc12m-20261217/`. Logs are under
-`clip/records/cc12m-download-20261217/`. Obsolete YFCC subset archives/probe data
-were removed before submission; COCO was retained for evaluation.
+| Condition | Image→text R@1 | Text→image R@1 |
+| --- | ---: | ---: |
+| Ordinary RN50 | 11.4% | 10.6% |
+| Dropout-trained, deterministic | 5.8% | 5.9% |
+| Dropout-trained, MC100 | 6.6% | 7.0% |
 
-## Measured training feasibility
+These are one-seed results on a **custom 1K-image, one-caption pool**, not the new
+Karpathy evaluation or CC12M results. More MC passes did not recover the baseline;
+more training data has not been demonstrated to solve the problem.
+[Tracked reports](docs/assets/mc-dropout-results.json).
 
-The reserved Hábrók RTX PRO 6000 benchmark passed all eight ordinary/dropout
-conditions on real local CC12M. Selected physical batch 1,024 measured **1,062.2
-pairs/s**, **78.16 GiB reserved**, projecting to approximately **3.81 compute-days per baseline**
-or **7.61 days for two sequential runs** after excluding the new holdout. Queue, validation, checkpointing and
-interruptions add time. Input wait was below 1%; the local TAR pipeline kept up.
-The dropout case reserved 94.1 GiB and remains experimental. Full pretraining
-has not started. [Tracked evidence and limitations](docs/training.md).
+Published [uCLIP](https://proceedings.mlr.press/v286/gomez25a.html) instead uses
+MC inference on pretrained ViT CLIP. It gives a more direct transformer precedent,
+not a validated dropout-enabled CC12M pretraining recipe. The current launcher
+remains RN50; no architecture switch has been made. [MC method and open decisions](docs/mc-dropout.md).
 
-## Verification and preserved evidence
+## Verification and research records
 
 ```bash
-uv run python -m unittest discover -s tests -v
+uv run --locked python -m unittest discover -s tests -v
+# In an allocated GPU job, check the tiny end-to-end CUDA/AMP path:
+CLIP_TEST_DEVICE=cuda uv run --locked python -m unittest discover -s tests -p test_evaluation.py -v
 ```
 
-Obsolete pilot drivers and legacy Slurm launchers were removed on 12 December.
-Their exact pre-cleanup code, tests and documentation are preserved locally in
-`runs/research-archive-20261212/`, with hashes and a tracked-change patch.
-Original reports/checkpoints remain in their existing `runs/` directories.
-These ignored artifacts are local evidence, **not a published backup**. Compact
-[training measurements](docs/assets/training-benchmark.json) and
-[RN50 dropout results](docs/assets/mc-dropout-results.json) are tracked for review.
+**52 local tests passed**, including native TAR training/resume and both validation
+paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain open.
 
-Training reference: [OpenCLIP 3.2.0](https://github.com/mlfoundations/open_clip/tree/v3.2.0).
+| Path | Purpose |
+| --- | --- |
+| `src/uncertainty_clip/` | Trainer adapter, evaluation, splits and experimental dropout |
+| `scripts/data/` | CC12M/COCO preparation; older YFCC downloader; ImageNet placeholder |
+| `scripts/slurm/` | Reproducible dataset-preparation and baseline-training jobs |
+| `configs/` | Exact held-out shard selection/counts |
+| `tests/` | Local fixtures, native integration and CLI checks |
+| `data/`, `runs/` | Ignored datasets and experiment outputs; not backed up by Git |
+
+- [Training protocol](docs/training.md): parameter rationale, evaluation, timing and resume.
+- [Dataset comparison](docs/dataset-comparison.md): sources, published results and suitability.
+- [WebDataset](docs/webdataset.md): TAR storage, loading and hosting findings.
+- [MC Dropout](docs/mc-dropout.md): architecture, literature and experimental results.
+- [Progress](docs/progress.md): research history, decisions, completed work and blockers.
