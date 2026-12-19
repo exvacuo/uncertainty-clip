@@ -16,12 +16,13 @@ from PIL import Image
 import torch
 
 from uncertainty_clip import train, evaluate
-from uncertainty_clip.diagnostics import holdout_loss, validate_split
+from uncertainty_clip.evaluate import holdout_loss
+from uncertainty_clip.splits import validate_split
 from uncertainty_clip.evaluate import retrieval_metrics
 from uncertainty_clip.splits import make_split, prepare_split
 
 
-class DiagnosticsTests(unittest.TestCase):
+class EvaluationTests(unittest.TestCase):
     def test_multi_caption_retrieval_uses_any_positive_and_both_directions(self):
         images = torch.eye(2)
         texts = torch.tensor([[1., 0.], [.9, .1], [0., 1.], [.1, .9]])
@@ -101,20 +102,20 @@ class DiagnosticsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_split(data)
 
-    def test_real_native_shard_training_diagnostics_coco_and_resume(self):
+    def test_real_native_shard_training_evaluation_and_resume(self):
         torch.set_num_threads(1)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             data, coco, _, _ = self.fixture(root)
-            config = root / 'diagnostic-tiny.json'
+            config = root / 'evaluation-tiny.json'
             config.write_text(json.dumps({'embed_dim': 16,
                 'vision_cfg': {'image_size': 32, 'layers': [1, 1, 1, 1], 'width': 2},
                 'text_cfg': {'context_length': 77, 'vocab_size': 49408, 'width': 32, 'heads': 4, 'layers': 1}}))
             open_clip.add_model_config(config)
             device = os.environ.get('CLIP_TEST_DEVICE', 'cpu')
             precision = 'amp' if device.startswith('cuda') else 'fp32'
-            arguments = ['--data-dir', str(data), '--diagnostics', '--coco-val', str(coco),
-                         '--model', 'diagnostic-tiny', '--device', device, '--precision', precision,
+            arguments = ['--data-dir', str(data), '--coco-val', str(coco),
+                         '--model', 'evaluation-tiny', '--device', device, '--precision', precision,
                          '--batch-size', '2', '--workers', '0', '--epochs', '2', '--warmup', '0',
                          '--logs', str(root), '--name', 'run', '--seed', '42', '--save-most-recent']
             original = train.native.train_one_epoch
@@ -132,22 +133,15 @@ class DiagnosticsTests(unittest.TestCase):
                         train.main(arguments)
                 self.assertTrue((root / 'run/checkpoints/epoch_latest.pt').exists())
                 train.main(arguments + ['--resume', 'latest'])
-                with self.assertRaisesRegex(ValueError, 'recipe or split changed'):
-                    train.main(arguments + ['--resume', 'latest', '--epochs', '3'])
             finally:
                 for handler in set(logging.root.handlers) - handlers:
                     logging.root.removeHandler(handler)
                     handler.close()
-            records = [json.loads(row) for row in (root / 'run/checkpoints/diagnostics.jsonl').read_text().splitlines()]
-            self.assertEqual([r['epoch'] for r in records if r['stage'] == 'cc12m_preflight'], [0, 1])
-            records = [r for r in records if not r['stage'].endswith('preflight')]
+            records = [json.loads(row) for row in (root / 'run/checkpoints/validation.jsonl').read_text().splitlines()]
             self.assertEqual([(r['stage'], r['epoch']) for r in records],
-                [(stage, epoch) for epoch in (1, 2) for stage in ('train_diagnostics', 'cc12m_validation', 'coco_validation')])
+                [(stage, epoch) for epoch in (1, 2) for stage in ('cc12m_validation', 'coco_validation')])
             for row in records:
-                if row['stage'] == 'train_diagnostics':
-                    self.assertEqual(row['optimizer_updates'], 4)
-                    self.assertEqual(row['amp_skipped_updates'], 0)
-                elif row['stage'] == 'cc12m_validation':
+                if row['stage'] == 'cc12m_validation':
                     self.assertEqual(row['samples'], 4)
                 else:
                     self.assertEqual(row['captions'], 10)
@@ -155,9 +149,10 @@ class DiagnosticsTests(unittest.TestCase):
             checkpoint = torch.load(root / 'run/checkpoints/epoch_latest.pt', weights_only=True)
             self.assertEqual(checkpoint['epoch'], 2)
             self.assertIn('optimizer', checkpoint)
+            self.assertTrue(all(state['step'].item() == 8 for state in checkpoint['optimizer']['state'].values()))
             output = root / 'retrieval.json'
             command = ['evaluate', '--checkpoint', str(root / 'run/checkpoints/epoch_latest.pt'),
-                       '--coco-data', str(coco), '--model', 'diagnostic-tiny', '--device', device,
+                       '--coco-data', str(coco), '--model', 'evaluation-tiny', '--device', device,
                        '--precision', precision, '--workers', '0', '--output', str(output)]
             with patch('sys.argv', command):
                 evaluate.main()
@@ -166,12 +161,20 @@ class DiagnosticsTests(unittest.TestCase):
             for key in ('image_to_text_R@1', 'text_to_image_R@1', 'images', 'captions'):
                 self.assertEqual(standalone[key], monitored[key])
 
-    def test_diagnostics_rejects_external_validation_and_test_monitoring(self):
+    def test_evaluation_rejects_external_validation_and_test_monitoring(self):
         with tempfile.TemporaryDirectory() as directory:
             data, coco, _, _ = self.fixture(Path(directory))
-            args = ['--diagnostics', '--data-dir', str(data), '--coco-val', str(coco),
+            args = ['--data-dir', str(data), '--coco-val', str(coco),
                     '--name', 'run', '--logs', directory]
-            with patch.object(train.native, 'main') as native:
+            native_epoch = train.native.train_one_epoch
+            native_backward = __import__('open_clip_train.train', fromlist=['backward']).backward
+            def verify_native(_):
+                self.assertIs(train.native.train_one_epoch, native_epoch)
+                self.assertIs(__import__('open_clip_train.train', fromlist=['backward']).backward, native_backward)
+
+            with patch.object(train.native, 'main', side_effect=verify_native) as native:
+                train.main(args)
+                native.reset_mock()
                 for extra in (['--val-data', 'external.csv'], ['--accum-freq', '8'], ['--mc-dropout', '0.1']):
                     with self.assertRaises(ValueError):
                         train.main(args + extra)

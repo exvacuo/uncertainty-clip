@@ -134,8 +134,8 @@ Before full training, run `scripts/data/split_cc12m.py` on the prepared dataset
 and `scripts/data/setup_coco.py --protocol karpathy` (use `--skip-download` and
 `--karpathy-json` for existing local data). [Preparation commands](docs/training.md).
 The fixed CC12M holdout has **50,409 pairs**; training retains **10,918,130**.
-Every epoch reports held-out loss, optimizer/AMP/gradient/memory diagnostics and
-COCO Karpathy all-caption retrieval. Optimization stays in native OpenCLIP.
+Every epoch reports held-out loss and COCO Karpathy all-caption retrieval.
+Training, backward, optimizer, AMP handling and training logs stay native OpenCLIP.
 
 The adapter accepts native OpenCLIP arguments. `--mc-dropout 0.1` enables the
 current experimental visual dropout recipe, trained from scratch on a single

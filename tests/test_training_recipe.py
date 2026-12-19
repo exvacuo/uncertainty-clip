@@ -38,8 +38,7 @@ class TrainingRecipeTests(unittest.TestCase):
     def native_arguments(self, command):
         self.assertEqual(command[:2], ["-m", "uncertainty_clip.train"])
         arguments = command[2:]
-        self.assertIn("--diagnostics", arguments)
-        arguments.remove("--diagnostics")
+        self.assertNotIn("--diagnostics", arguments)
         index = arguments.index("--coco-val")
         arguments[index] = "--val-data"  # project option; native parser receives holdout TARs instead
         index = arguments.index("--data-dir")

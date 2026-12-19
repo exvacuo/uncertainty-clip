@@ -1,13 +1,8 @@
 """Deterministic, portable CC12M shard holdouts (no image extraction)."""
 
-import hashlib
 import json
 from pathlib import Path
 import random
-
-
-def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def make_split(catalog, names, validation_shards=10, seed=42):
@@ -50,3 +45,16 @@ def prepare_split(root, validation_shards=10, seed=42):
     temporary.write_text(json.dumps(result, indent=2) + '\n')
     temporary.replace(target)
     return result
+
+
+def validate_split(root):
+    root = Path(root)
+    dataset = json.loads((root / 'manifests/dataset.json').read_text())
+    split = json.loads((root / 'manifests/split.json').read_text())
+    source = json.loads((root / 'source.json').read_text())
+    expected = make_split(source, dataset['shards'], len(split['validation']['shards']), split['seed'])
+    if split != expected or (split['repo'], split['revision']) != (dataset['repo'], dataset['revision']):
+        raise ValueError('CC12M split differs from the deterministic source catalogue selection')
+    if sum(split[key]['samples'] for key in ('train', 'validation')) != dataset['samples']:
+        raise ValueError('CC12M split counts disagree with dataset manifest')
+    return split

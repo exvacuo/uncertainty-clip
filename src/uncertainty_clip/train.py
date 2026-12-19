@@ -48,8 +48,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--mc-dropout", type=float, default=0.0)
     parser.add_argument("--data-dir", type=Path, help="Use <directory>/manifests/dataset.json")
-    parser.add_argument("--diagnostics", action="store_true", help="Use CC12M split.json and bounded validation diagnostics")
-    parser.add_argument("--coco-val", type=Path, help="Karpathy all-caption validation JSON for diagnostics")
+    parser.add_argument("--coco-val", type=Path, help="Use CC12M split.json and this Karpathy validation manifest")
     custom, remaining = parser.parse_known_args(sys.argv[1:] if argv is None else argv)
     if not 0 <= custom.mc_dropout < 1:
         raise ValueError("--mc-dropout must be in [0, 1).")
@@ -63,22 +62,19 @@ def main(argv=None):
     if "--help" in remaining or "-h" in remaining:
         print("Project options:\n  --data-dir PATH       Read PATH/manifests/dataset.json\n"
               "  --mc-dropout P        Train visual dropout; requires --name\n"
-              "  --diagnostics         Use fixed CC12M holdout and epoch diagnostics\n"
-              "  --coco-val PATH       Karpathy validation manifest for diagnostics\n"
+              "  --coco-val PATH       CC12M holdout + Karpathy validation manifest\n"
               "\nNative OpenCLIP options:")
     args = parse_args(arguments)
     split = None
-    if custom.diagnostics:
-        from uncertainty_clip.diagnostics import validate_split
-        if custom.data_dir is None or custom.coco_val is None or not args.name or not args.logs or args.logs.lower() == "none":
-            raise ValueError("Diagnostics require --data-dir, --coco-val, --name and enabled --logs")
+    if custom.coco_val:
+        from uncertainty_clip.splits import validate_split
+        if custom.data_dir is None or not args.name or not args.logs or args.logs.lower() == "none":
+            raise ValueError("CC12M/COCO evaluation requires --data-dir, --coco-val, --name and enabled --logs")
         if args.val_data or args.val_num_samples or custom.mc_dropout or args.accum_freq != 1:
-            raise ValueError("Diagnostics own the validation input and require ordinary CLIP with accumulation 1")
+            raise ValueError("CC12M/COCO evaluation owns the validation input and requires ordinary CLIP with accumulation 1")
         if args.horovod or is_using_distributed() or world_info_from_env()[2] != 1:
-            raise ValueError("Diagnostics currently support one GPU/process")
+            raise ValueError("CC12M/COCO evaluation currently supports one GPU/process")
         split = validate_split(custom.data_dir)
-    elif custom.coco_val:
-        raise ValueError("--coco-val requires --diagnostics")
     if custom.data_dir is not None:
         if args.train_data is not None or args.train_num_samples is not None:
             raise ValueError("--data-dir cannot be combined with --train-data or --train-num-samples")
@@ -102,9 +98,9 @@ def main(argv=None):
     elif custom.mc_dropout and args.resume and args.resume != "latest":
         raise ValueError("Resume through the original run directory containing dropout.json.")
     if custom.mc_dropout == 0:
-        if custom.diagnostics:
-            from uncertainty_clip.diagnostics import training_diagnostics
-            with training_diagnostics(native, custom.data_dir, custom.coco_val, native.create_model_and_transforms):
+        if custom.coco_val:
+            from uncertainty_clip.evaluate import training_evaluation
+            with training_evaluation(native, custom.coco_val):
                 return native.main(arguments)
         return native.main(arguments)
     if args.pretrained or args.pretrained_image or args.distill_model or args.trace or args.torchscript:

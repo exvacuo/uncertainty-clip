@@ -158,6 +158,19 @@ Details and engineering evidence: [training audit](training.md),
 - Remote preparation is blocked by Hábrók SSH authentication. No full training
   launched. Target-GPU/AMP smoke check and image-overlap audits remain pending.
 
+## Training simplification — 19 December
+
+- Removed the custom diagnostics module, epoch/backward wrappers, optimizer hooks,
+  gradient sampling, AMP counters, GPU-memory telemetry and extra recipe files.
+- Native OpenCLIP owns optimization, AMP, training logs, TensorBoard and checkpoints.
+- Kept only streaming CC12M held-out loss and COCO retrieval in `evaluate.py`;
+  split validation lives in `splits.py`. Removed the redundant `--diagnostics` flag.
+- Native epoch-boundary validation writes `validation.jsonl`. Initial custom
+  evaluation passes and custom resume-recipe enforcement were removed.
+- **52 tests passed**, including native TAR training/resume and both evaluations.
+- Hábrók still rejects noninteractive SSH authentication; remote manifest readiness
+  cannot be verified and no training job was submitted.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.

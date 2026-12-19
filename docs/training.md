@@ -92,10 +92,10 @@ All **2,176 TARs** passed SHA-256 verification; publisher metadata reports
 **10,968,539 pairs**, **1,182,794,567,680 bytes**. This verifies archive bytes,
 not corpus-wide decode health or an independently recounted number of valid pairs.
 
-With `--diagnostics`, `--data-dir` uses disjoint train/validation lists from
+With `--coco-val`, `--data-dir` uses disjoint train/validation lists from
 `manifests/split.json`, verifies the deterministic selection against the catalogue,
 and passes those inputs to native WebDataset loaders. The generic adapter without
-`--diagnostics` retains the unsplit dataset interface for research experiments.
+`--coco-val` retains the unsplit dataset interface for research experiments.
 
 Native image training preprocessing uses bicubic random resized crops to 224,
 scale 0.9–1.0, aspect ratio 3/4–4/3, RGB and CLIP normalization. No extra flip,
@@ -117,8 +117,9 @@ features or building a 50K×50K retrieval matrix. `full_batch_loss` is the prima
 consistent-negative-pool diagnostic; `loss` also includes the smaller final batch.
 Both are sample-weighted, and the actual decoded count must equal the manifest.
 A missing/corrupt validation sample causes failure rather than a silently changed
-pool. Both evaluations also run as a labelled preflight before the first optimizer
-update of a new/resumed process, catching bad held-out inputs before an epoch is spent. Train loss is sampled by native logging with random augmentation and
+pool. Validation runs at native epoch boundaries. COCO manifest paths are checked
+before launch; full CC12M decoding happens during validation. Train loss is sampled
+by native logging with random augmentation and
 training-mode BatchNorm; a gap to validation loss is not solely overfitting.
 
 **COCO:** fixed Karpathy **5,000 validation / 5,000 test images**, with every
@@ -132,15 +133,15 @@ Final epoch 32 remains the predeclared baseline endpoint; test is never loaded b
 the training command. Do not compare these scores directly with historical custom
 1K one-caption COCO results. CC12M/evaluation image-overlap auditing remains open.
 
-Native TensorBoard/logs retain sampled training loss, LR, logit scale, data waiting
-and throughput. Epoch diagnostics add sampled unscaled gradient norms (native
-logging cadence), attempted/completed updates, AMP skips/scale, GPU peak allocated
-and reserved memory and average throughput. Nonfinite training/validation loss
-fails immediately. Neither gradient clipping nor a new optimizer loop is added.
-Reports append to `<run>/checkpoints/diagnostics.jsonl` and TensorBoard. The saved
-`training-recipe.json` records split/COCO manifest hashes and optimization settings;
-changed settings are rejected before resumed updates. Full CUDA/AMP verification
-on the target node remains pending; local CPU integration and resume pass.
+Native OpenCLIP handles training, backward, optimizer steps, AMP, training logs,
+TensorBoard and checkpoints without a project training wrapper. Its logs include
+sampled training loss, LR, logit scale, data waiting and throughput. Project code
+only adapts validation: streaming CC12M loss and multi-caption COCO retrieval.
+Validation reports go to `<run>/checkpoints/validation.jsonl` and TensorBoard.
+There are no custom gradient hooks, AMP counters, memory telemetry, initial
+model-evaluation passes or extra training-recipe files. Preserve native
+`params.txt`, the Git revision and data manifests; keep the fixed settings and
+32-epoch schedule unchanged when resuming.
 
 ## Measured feasibility and estimates
 
@@ -246,8 +247,7 @@ metrics as monitoring. No pretrained weights are downloaded.
 ## Preparation status
 
 Local tests exercise real tiny CLIP training from TARs, both validation paths,
-checkpoint saving, interrupted/resumed native optimization and changed-recipe
-rejection. Real pinned metadata determines the committed holdout and epoch counts.
+checkpoint saving and interrupted/resumed native optimization. Real pinned metadata determines the committed holdout and epoch counts.
 On 19 December, Hábrók SSH rejected noninteractive authentication; no remote
 manifests were generated and no full training was submitted in this update.
 After restoring SSH, prepare the manifests and run this check in an allocated GPU
@@ -255,7 +255,7 @@ job before submitting a full run (small local fixtures, no corpus download):
 
 ```bash
 CLIP_TEST_DEVICE=cuda uv run --locked python -m unittest discover \
-  -s tests -p test_diagnostics.py -v
+  -s tests -p test_evaluation.py -v
 ```
 
 This exercises CUDA/AMP with tiny CLIP; full RN50 GPU capacity and real local-TAR

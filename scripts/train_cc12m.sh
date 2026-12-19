@@ -46,7 +46,7 @@ else
     runner=(uv run --locked python)
 fi
 exec "${runner[@]}" -m uncertainty_clip.train \
-    --model RN50-quickgelu --dataset-type auto --diagnostics \
+    --model RN50-quickgelu --dataset-type auto \
     --epochs 32 --batch-size 1024 --accum-freq 1 --workers 8 \
     --opt adamw --lr 0.0005 --wd 0.1 \
     --beta1 0.9 --beta2 0.999 --eps 1e-8 \
