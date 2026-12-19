@@ -121,6 +121,9 @@ bash scripts/train_cc12m.sh \
 Only data/run options are accepted; the fixed launcher rejects recipe overrides
 and dropout. Use `--resume latest` explicitly for direct-launch resume.
 
+Dataset preparers use `--manifest-dir DIR` for custom manifest destinations.
+The YFCC15M downloader is retained for reference; the active training data is CC12M.
+
 ## What the project adds to OpenCLIP
 
 - `train.py`: manifest inputs and the optional experimental dropout adapter.
@@ -183,7 +186,7 @@ paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain o
 | Path | Purpose |
 | --- | --- |
 | `src/uncertainty_clip/` | Trainer adapter, evaluation, splits and experimental dropout |
-| `scripts/data/` | CC12M/COCO preparation; older YFCC downloader; ImageNet placeholder |
+| `scripts/data/` | CC12M/COCO preparation; YFCC reference downloader; ImageNet placeholder |
 | `scripts/slurm/` | Reproducible dataset-preparation and baseline-training jobs |
 | `configs/` | Exact held-out shard selection/counts |
 | `tests/` | Local fixtures, native integration and CLI checks |

@@ -69,9 +69,9 @@ class YfccSetupTests(unittest.TestCase):
         self.assertEqual(retry.call_count, 1)
 
     def test_portable_manifest_uses_paths_relative_to_dataset_root(self):
-        output = self.data / "manifest.csv"
+        output = self.data / "manifests/train.csv"
         with patch.object(yfcc_setup, "urlopen", side_effect=lambda *a, **k: io.BytesIO(self.payload)):
-            self.assertEqual(self.run_setup("--relative-paths", "--output", str(output)), 0)
+            self.assertEqual(self.run_setup("--relative-paths", "--manifest-dir", str(output.parent)), 0)
         with output.open(newline="") as stream:
             rows = list(csv.DictReader(stream))
         self.assertEqual(rows[0]["filepath"], "images/1.jpg")
@@ -106,9 +106,9 @@ class YfccSetupTests(unittest.TestCase):
         self.assertEqual(json.loads((output / "train.json").read_text())["accepted"], 2)
         self.assertFalse((self.data / "manifests").exists())
 
-    def test_manifest_flags_are_mutually_exclusive(self):
+    def test_removed_output_alias_is_rejected(self):
         with self.assertRaises(SystemExit) as error:
-            self.run_setup("--dry-run", "--manifest-dir", "new", "--output", "old.csv")
+            self.run_setup("--dry-run", "--output", "old.csv")
         self.assertEqual(error.exception.code, 2)
 
 

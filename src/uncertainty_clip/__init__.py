@@ -1,1 +1,1 @@
-"""Run OpenCLIP training on prepared COCO CSV files."""
+"""CLIP training, dataset splits, retrieval evaluation and experimental dropout."""

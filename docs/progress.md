@@ -171,6 +171,14 @@ Details and engineering evidence: [training audit](training.md),
 - Hábrók still rejects noninteractive SSH authentication; remote manifest readiness
   cannot be verified and no training job was submitted.
 
+## Legacy interface cleanup — 19 December
+
+- Removed unused COCO dataset mixing (`--extra-train-csv`).
+- Removed hidden `--output` aliases from COCO/YFCC preparation; use
+  `--manifest-dir` consistently. Evaluation's `--output` remains its report path.
+- Updated the package description; retained YFCC15M preparation and its tests for
+  reference, the ImageNet placeholder, and existing experiment records.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.

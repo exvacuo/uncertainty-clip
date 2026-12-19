@@ -81,7 +81,7 @@ def prepare_archive(url, data_dir, split=None, keep_archives=False):
 
 
 def prepare_manifests(data_dir, output, validation_size=1000,
-                      sources=("train", "val"), extra_train_csv=None):
+                      sources=("train", "val")):
     """Prepare selected splits without network access; retain old CSVs on failure."""
     output.mkdir(parents=True, exist_ok=True)
     counts = {}
@@ -118,14 +118,6 @@ def prepare_manifests(data_dir, output, validation_size=1000,
                             raise ValueError(f"Missing caption for COCO image {image['id']}")
                         caption = random.Random(f"42:0:{image['id']}").choice(captions[image["id"]])
                         writer.writerow([str(path.resolve()), caption])
-                    if split == "train" and extra_train_csv:
-                        with extra_train_csv.open(newline="", encoding="utf-8") as extra:
-                            for row in csv.DictReader(extra):
-                                path = extra_train_csv.parent / row["filepath"]
-                                if not path.is_file():
-                                    raise FileNotFoundError(path)
-                                writer.writerow([str(path.resolve()), row["title"]])
-                                count += 1
                 counts[split] = count
         for split in counts:
             (staging / f"{split}.csv").replace(output / f"{split}.csv")
@@ -204,10 +196,8 @@ def main(arguments=None):
                                      formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
                         help="COCO root (default: <repository>/data/coco)")
-    destinations = parser.add_mutually_exclusive_group()
-    destinations.add_argument("--manifest-dir", type=Path, metavar="DIRECTORY",
-                              help="Manifest directory; defaults to <data-dir>/manifests")
-    destinations.add_argument("--output", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--manifest-dir", type=Path, metavar="DIRECTORY",
+                        help="Manifest directory; defaults to <data-dir>/manifests")
     parser.add_argument("--workers", type=int, default=4,
                         help="Concurrent archive downloads and extraction workers")
     parser.add_argument("--split", choices=("train", "validation", "val", "all"), default="all",
@@ -216,8 +206,6 @@ def main(arguments=None):
                         help="Karpathy writes all-caption JSON manifests; custom preserves the earlier CSV protocol")
     parser.add_argument("--karpathy-json", type=Path, help="Existing pinned dataset_coco.json")
     parser.add_argument("--validation-size", type=int, default=1000)
-    parser.add_argument("--extra-train-csv", type=Path,
-                        help="Append pairs with paths relative to this manifest; use a separate --manifest-dir for mixed data")
     parser.add_argument("--skip-download", action="store_true",
                         help="Use existing local data without network access")
     parser.add_argument("--keep-archives", action="store_true",
@@ -233,10 +221,8 @@ def main(arguments=None):
         parser.error("workers must be positive")
     if args.split == "validation":
         args.split = "val"
-    if args.extra_train_csv and args.split == "val":
-        parser.error("--extra-train-csv requires --split train or all")
     data_dir = args.data_dir.expanduser().resolve()
-    manifest_dir = args.manifest_dir or args.output
+    manifest_dir = args.manifest_dir
     output = manifest_dir.expanduser().resolve() if manifest_dir else data_dir / "manifests"
     sources = ("train", "val") if args.split == "all" else (args.split,)
     downloads = [
@@ -267,8 +253,7 @@ def main(arguments=None):
         if args.protocol == "karpathy":
             prepare_karpathy(data_dir, output, karpathy_annotations(data_dir, args.karpathy_json, args.skip_download))
         else:
-            prepare_manifests(data_dir, output, args.validation_size, sources,
-                              args.extra_train_csv.expanduser().resolve() if args.extra_train_csv else None)
+            prepare_manifests(data_dir, output, args.validation_size, sources)
     except KeyboardInterrupt:
         print("\nInterrupted. Rerun the same command to resume.", file=sys.stderr)
         return 130

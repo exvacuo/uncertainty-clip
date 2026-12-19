@@ -194,10 +194,8 @@ def main(arguments=None):
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR,
                         help="Dataset root")
     parser.add_argument("--metadata", type=Path, help="Use a local CSV instead of downloading pinned metadata")
-    destinations = parser.add_mutually_exclusive_group()
-    destinations.add_argument("--manifest-dir", type=Path, metavar="DIRECTORY",
-                              help="Manifest directory; defaults to <data-dir>/manifests")
-    destinations.add_argument("--output", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--manifest-dir", type=Path, metavar="DIRECTORY",
+                        help="Manifest directory; defaults to <data-dir>/manifests")
     parser.add_argument("--count", type=int, help="Stop after this many successful pairs; default processes all metadata")
     parser.add_argument("--workers", type=int, default=4, help="Concurrent image download workers")
     parser.add_argument("--seed", type=int, default=42)
@@ -215,7 +213,7 @@ def main(arguments=None):
     data_dir = args.data_dir.expanduser().resolve()
     metadata = args.metadata.expanduser().resolve() if args.metadata else data_dir / ".downloads/yfcc15m.csv"
     manifest_dir = args.manifest_dir.expanduser().resolve() if args.manifest_dir else data_dir / "manifests"
-    output = args.output.expanduser().resolve() if args.output else manifest_dir / "train.csv"
+    output = manifest_dir / "train.csv"
     if output == metadata:
         parser.error("output must not overwrite metadata")
     if args.dry_run:

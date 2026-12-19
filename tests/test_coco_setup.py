@@ -110,9 +110,9 @@ class CocoSetupTests(unittest.TestCase):
         self.assertFalse(self.root.exists())
         self.assertFalse(output.exists())
 
-    def test_manifest_flags_are_mutually_exclusive(self):
+    def test_removed_output_alias_is_rejected(self):
         with self.assertRaises(SystemExit) as error:
-            self.run_setup("--dry-run", "--manifest-dir", "new", "--output", "old")
+            self.run_setup("--dry-run", "--output", "old")
         self.assertEqual(error.exception.code, 2)
 
     def test_missing_image_preserves_all_existing_manifests(self):
@@ -125,26 +125,11 @@ class CocoSetupTests(unittest.TestCase):
         self.assertEqual({path.name: path.read_bytes() for path in (self.root / "manifests").glob("*.csv")}, before)
         self.assertFalse(list((self.root / "manifests").glob(".prepare-*")))
 
-    def test_extra_training_pairs_use_separate_output_and_leave_coco_unchanged(self):
-        with patch.object(coco_setup.shutil, "which", return_value="curl"), \
-                patch.object(coco_setup.subprocess, "run", side_effect=self.fake_curl):
-            self.assertEqual(self.run_setup(), 0)
-        before = {p.name: p.read_bytes() for p in (self.root / "manifests").glob("*.csv")}
-        supplement = self.root.parent / "yfcc"
-        supplement.mkdir()
-        (supplement / "extra.jpg").write_bytes(b"fixture")
-        (supplement / "manifest.csv").write_text("filepath,title\nextra.jpg,extra caption\n")
-        output = self.root.parent / "mixed/manifests"
-        self.assertEqual(self.run_setup("--skip-download", "--output", str(output),
-                                        "--extra-train-csv", str(supplement / "manifest.csv")), 0)
-        with (output / "train.csv").open(newline="") as stream:
-            rows = list(csv.DictReader(stream))
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(rows[-1], {"filepath": str(supplement / "extra.jpg"), "title": "extra caption"})
-        for name, payload in before.items():
-            self.assertEqual((self.root / "manifests" / name).read_bytes(), payload)
-        for name in ("validation.csv", "test.csv"):
-            self.assertEqual((output / name).read_bytes(), before[name])
+    def test_removed_mixing_flag_is_rejected_without_creating_data(self):
+        with self.assertRaises(SystemExit) as error:
+            self.run_setup("--dry-run", "--extra-train-csv", "extra.csv")
+        self.assertEqual(error.exception.code, 2)
+        self.assertFalse(self.root.exists())
 
 
 if __name__ == "__main__":
