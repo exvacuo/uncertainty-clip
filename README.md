@@ -11,12 +11,17 @@ data, defines held-out splits and evaluates retrieval.
 - **Data downloaded:** pinned `pixparse/cc12m-wds`, **2,176 verified TARs**, about
   **1.183 TB**, **10,968,539 publisher-reported image–caption pairs** on Hábrók.
 - **Fixed split:** **10,918,130 training pairs** in 2,166 shards; **50,409 held-out
-  pairs** in ten shards. Split preparation is implemented; remote manifest
-  existence has not been confirmed. [Exact holdout](configs/cc12m-holdout.json).
+  pairs** in ten shards. Both split and COCO Karpathy manifests are now prepared
+  on Hábrók. [Exact holdout](configs/cc12m-holdout.json).
 - **Validation:** held-out CC12M contrastive loss and COCO Karpathy all-caption
   retrieval each epoch. COCO test is excluded from training monitoring.
-- **Training has not started.** The latest SSH attempt failed university
-  authentication. Remote input preparation and the CUDA/AMP smoke check remain pending.
+- **Seed 42 submitted:** job **35980156**, pending GPU resources. The scheduler
+  forecast at submission is **19 December, 19:47 CET**; this can change. Six remote
+  CPU integration tests passed; the job runs its CUDA/AMP check before training.
+- **Continuation:** the active run uses 23-hour `gpumedium` chunks to start sooner
+  than the long queue. Controller **35980226** resumes the same named run toward
+  epoch 32; it stops on failed/cancelled chunks or missing checkpoints or no progress.
+  No full-model optimizer updates have been observed yet.
 - **MC dropout is experimental.** Our RN50 modification hurt COCO accuracy;
   neither its full-scale training recipe nor transferable calibration is validated.
 
@@ -93,7 +98,8 @@ excluding queues, evaluation, checkpointing and interruptions. These are short-r
 projections, not a completed training result or a convergence guarantee.
 [Benchmark evidence](docs/assets/training-benchmark.json).
 
-After preparing inputs, submit **one** run from the repository root:
+The seed-42 job above is already submitted. For reproduction or a new seed,
+after preparing inputs, submit **one** run from the repository root:
 
 ```bash
 sbatch scripts/slurm/habrok_train_cc12m.sbatch 42
@@ -101,7 +107,9 @@ sbatch scripts/slurm/habrok_train_cc12m.sbatch 42
 
 The job requests one RTX PRO 6000, 12 CPUs, 64 GB host RAM and 71 hours. It checks
 for the environment and manifests before starting. Set `CLIP_DATA_ROOT`,
-`CLIP_COCO_VAL`, `CLIP_LOGS` or `CLIP_PYTHON` to change site paths.
+`CLIP_COCO_VAL`, `CLIP_LOGS` or `CLIP_PYTHON` to change site paths. The current
+seed-42 submission overrides its partition/walltime to `gpumedium` / 23 hours and
+uses the existing tested environment; its frozen source is commit `dbbc39b`.
 
 A full run exceeds one job's wall limit. Re-submit after the previous job ends:
 it resumes the latest completed epoch under the same run name. **Keep the total

@@ -179,6 +179,33 @@ Details and engineering evidence: [training audit](training.md),
 - Updated the package description; retained YFCC15M preparation and its tests for
   reference, the ImageNet placeholder, and existing experiment records.
 
+## Seed-42 submission — 19 December
+
+- Restored authenticated SSH; found no existing account jobs or seed-42 checkpoints.
+- Deployed immutable source `dbbc39b` to
+  `/scratch/s5840767/clip/jobs/cc12m-rn50-v2-dbbc39b`, retaining source/script hashes.
+- Reused the benchmark environment (OpenCLIP 3.2.0, torch 2.8.0, torchvision 0.23.0,
+  WebDataset 0.2.86); no dependency installation or dataset re-download.
+- Prepared the exact CC12M split and extracted only the 10K Karpathy evaluation
+  images from the existing COCO archive. Original archives retained.
+- Preparation job **35980155 completed**, including all six CPU evaluation/native
+  training/resume tests. Earlier preparation **35980138** failed on an archive
+  filename mismatch, which was corrected before the successful retry.
+- Submitted seed-42 job **35980156**, one RTX PRO 6000, 12 CPUs, 64 GB host RAM,
+  23-hour `gpumedium` chunk. The 71-hour queue forecast was 23 December; the medium
+  forecast was **19 December, 19:47 CET**. Current state: **PENDING / Resources**.
+- A tiny CUDA/AMP integration check precedes full training. Model/optimizer/data
+  geometry remain the fixed v2 recipe; no MC or seed-43 training submitted.
+- Continuation controller **35980226** runs after the GPU chunk, then requests
+  another serial 23-hour chunk only if a completed checkpoint advances and epoch
+  32 is not reached. Cancelled/failed chunks and no progress stop continuation.
+  Five local controller checks passed without submitting jobs.
+- Weights: `/scratch/s5840767/clip/runs/cc12m-rn50-v2-s42/checkpoints/`.
+  No full-model optimizer updates observed at this status check; start/queue
+  estimates are not completed training results.
+- Local launch records: `runs/cc12m-train-20261219/` (ignored). Remote preparation,
+  launch/controller scripts and logs reside in the immutable source directory.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.
@@ -186,7 +213,9 @@ Details and engineering evidence: [training audit](training.md),
 - [x] Measure local reference-model input delivery on Hábrók.
 - [x] Complete reserved-GPU larger-batch measurements and verify native updates.
 - [x] Define fixed CC12M holdout and Karpathy validation/test preparation.
-- [ ] Generate the manifests on Hábrók and verify the full path on the target GPU.
+- [x] Generate CC12M/COCO manifests on Hábrók and pass remote CPU integration tests.
+- [x] Submit seed 42 with serial checkpoint continuation.
+- [ ] Confirm CUDA/AMP check and the first full-model updates when the GPU job starts.
 - [ ] Audit duplicate images across CC12M splits and overlap with evaluation images.
 - [ ] Compare ordinary RN50, existing spatial dropout and a smaller dropout intervention.
 - [x] Fix baseline v1 batch, accumulation, optimizer and warmup recipe.
