@@ -206,6 +206,26 @@ Details and engineering evidence: [training audit](training.md),
 - Local launch records: `runs/cc12m-train-20261219/` (ignored). Remote preparation,
   launch/controller scripts and logs reside in the immutable source directory.
 
+## ImageNet paper-protocol evaluation — 23 December
+
+- Implemented local ImageNet validation preparation from the institutional shared
+  CLS-LOC ZIP; no network download or training-image extraction.
+- Preparation **36092835 completed**: 50,000 images / 1,000 synset classes, exactly
+  50 per class, official validation XML labels and unchanged JPEG bytes.
+- Checked all 1,000 class names and 80 prompt templates against the historical
+  OpenCLIP reference; both match the pinned 3.2.0 implementation exactly.
+- Selected immutable **epoch 24**, RN50-quickgelu, FP32, 224-pixel native validation
+  preprocessing, batch 128, four workers, no ImageNet fitting or fine-tuning.
+- Native evaluation **36092850** failed before scoring: its conversion of a
+  one-element NumPy array to float is incompatible with NumPy 2.4.6.
+- Added a process-scoped `.item()` compatibility adapter for the same top-k hit
+  counts. Native model, classifier, loader and scoring loop are retained; the
+  shared environment and active training were not modified.
+- **56 local tests** and two Hábrók compatibility checks passed. Retry **36093313**
+  is queued; no completed ImageNet accuracy is available yet.
+- Source: `93dc56b`; records under `runs/imagenet-check-20261223/` (ignored) and
+  `/scratch/s5840767/clip/jobs/imagenet-e24-20261223-retry` on Hábrók.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.
