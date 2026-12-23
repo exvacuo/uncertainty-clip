@@ -163,6 +163,9 @@ sbatch scripts/slurm/habrok_eval_imagenet.sbatch \
 ```
 
 The job uses **FP32**, batch 128, four workers and any one allocated CUDA GPU.
+A small compatibility entry point replaces only native top-k scalar extraction
+with `.item()`; OpenCLIP 3.2.0's NumPy conversion fails in the Hábrók environment.
+The classifier, preprocessing, data loader and scoring loop remain native.
 Set `CLIP_PYTHON` to an existing tested environment and `CLIP_IMAGENET_VAL` for
 a different validation root. Native reports are saved under
 `/scratch/$USER/clip/evaluations/<name>/checkpoints/results.jsonl`. Epoch 24 is an
@@ -224,7 +227,7 @@ uv run --locked python -m unittest discover -s tests -v
 CLIP_TEST_DEVICE=cuda uv run --locked python -m unittest discover -s tests -p test_evaluation.py -v
 ```
 
-**54 local tests passed**, including native TAR training/resume and both validation
+**56 local tests passed**, including native TAR training/resume and both validation
 paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain open.
 
 | Path | Purpose |

@@ -17,8 +17,9 @@ validation="${CLIP_IMAGENET_VAL:-/scratch/$USER/clip/data/imagenet/val}"
     echo 'Missing Python environment, checkpoint or prepared ImageNet validation folder' >&2
     exit 2
 }
+export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}"
-"$python" -m open_clip_train.main \
+"$python" -m uncertainty_clip.imagenet \
     --model RN50-quickgelu --resume "$checkpoint" \
     --imagenet-val "$validation" --zeroshot-frequency 1 \
     --batch-size 128 --workers 4 --device cuda --precision fp32 \
