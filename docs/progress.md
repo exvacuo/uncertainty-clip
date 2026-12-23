@@ -222,7 +222,10 @@ Details and engineering evidence: [training audit](training.md),
   counts. Native model, classifier, loader and scoring loop are retained; the
   shared environment and active training were not modified.
 - **56 local tests** and two Hábrók compatibility checks passed. Retry **36093313**
-  is queued; no completed ImageNet accuracy is available yet.
+  is queued; no completed ImageNet accuracy is available yet. The latest scheduler
+  forecast is **23 December, 15:15 CET**, subject to change.
+- An additional-step capacity probe was refused by TaskProlog; the parent training
+  job remained running and advancing. Evaluation stays in its independent queue.
 - Source: `93dc56b`; records under `runs/imagenet-check-20261223/` (ignored) and
   `/scratch/s5840767/clip/jobs/imagenet-e24-20261223-retry` on Hábrók.
 
