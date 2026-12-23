@@ -21,7 +21,7 @@ def load(name):
 
 class DatasetCliTests(unittest.TestCase):
     def test_shared_flags_have_same_dry_run_and_directory_semantics(self):
-        hooks = {"coco": "prepare_archive", "yfcc15m": "fetch_metadata", "cc12m": "read_url_json"}
+        hooks = {"coco": "prepare_archive", "yfcc15m": "fetch_metadata", "cc12m": "read_url_json", "imagenet": "prepare_validation"}
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             for name, hook in hooks.items():
@@ -38,19 +38,22 @@ class DatasetCliTests(unittest.TestCase):
                     self.assertFalse(manifests.exists())
 
     def test_unknown_abbreviated_flags_are_rejected(self):
-        for name in ("coco", "yfcc15m", "cc12m"):
+        for name in ("coco", "yfcc15m", "cc12m", "imagenet"):
             with self.subTest(dataset=name), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
                 load(name).main(["--work", "1", "--dry-run"])
             self.assertEqual(error.exception.code, 2)
 
-    def test_imagenet_placeholder_dry_run_never_claims_to_prepare_data(self):
+    def test_imagenet_requires_a_local_archive_without_network_or_side_effects(self):
         module = load("imagenet")
         with tempfile.TemporaryDirectory() as temporary, redirect_stdout(io.StringIO()) as output:
             path = Path(temporary) / "imagenet"
             self.assertEqual(module.main(["--data-dir", str(path), "--dry-run"]), 0)
             self.assertFalse(path.exists())
-            self.assertIn("deferred", output.getvalue())
-            self.assertEqual(module.main(["--data-dir", str(path)]), 1)
+            self.assertIn("50,000 images / 1,000 classes", output.getvalue())
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                module.main(["--data-dir", str(path)])
+            self.assertEqual(error.exception.code, 2)
+            self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":

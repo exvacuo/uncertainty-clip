@@ -4,7 +4,7 @@ Research on image–text and zero-shot uncertainty using independent CLIP models
 and Monte Carlo dropout. Training uses **native OpenCLIP**; project code prepares
 data, defines held-out splits and evaluates retrieval.
 
-## Current status — 19 December 2026
+## Current status — 23 December 2026
 
 - **Configured baseline:** `RN50-quickgelu`, trained from scratch on CC12M. Two
   ordinary runs use seeds **42/43**. The intended third model is undecided.
@@ -15,13 +15,12 @@ data, defines held-out splits and evaluates retrieval.
   on Hábrók. [Exact holdout](configs/cc12m-holdout.json).
 - **Validation:** held-out CC12M contrastive loss and COCO Karpathy all-caption
   retrieval each epoch. COCO test is excluded from training monitoring.
-- **Seed 42 submitted:** job **35980156**, pending GPU resources. The scheduler
-  forecast at submission is **19 December, 19:47 CET**; this can change. Six remote
-  CPU integration tests passed; the job runs its CUDA/AMP check before training.
-- **Continuation:** the active run uses 23-hour `gpumedium` chunks to start sooner
-  than the long queue. Controller **35980226** resumes the same named run toward
-  epoch 32; it stops on failed/cancelled chunks or missing checkpoints or no progress.
-  No full-model optimizer updates have been observed yet.
+- **Seed 42 is training:** current job **36069177** on Hábrók. At the latest check,
+  24/32 epochs were saved and epoch 25 was advancing. Automatic 23-hour checkpoint
+  continuation has completed three chunks successfully; no seed-43 training started.
+- **Evaluation:** latest completed COCO validation R@1 is **34.18% / 22.35%**,
+  image→text / text→image, at epoch 24. Native ImageNet zero-shot evaluation is
+  being prepared separately; these COCO numbers are not ImageNet accuracy.
 - **MC dropout is experimental.** Our RN50 modification hurt COCO accuracy;
   neither its full-scale training recipe nor transferable calibration is validated.
 
@@ -132,6 +131,43 @@ and dropout. Use `--resume latest` explicitly for direct-launch resume.
 Dataset preparers use `--manifest-dir DIR` for custom manifest destinations.
 The YFCC15M downloader is retained for reference; the active training data is CC12M.
 
+## ImageNet zero-shot evaluation
+
+Use the native OpenCLIP evaluator: **50,000 ImageNet-1K validation images**, all
+**1,000 classes**, and the original **80 prompt templates**. Each class prototype
+is the normalized mean of normalized prompt embeddings. Report top-1/top-5 with
+224-pixel deterministic validation preprocessing, without ImageNet fine-tuning.
+Class names and all templates were checked against the historical OpenCLIP
+reference. This is classification accuracy, separate from COCO retrieval R@1.
+
+Hábrók provides an existing shared CLS-LOC archive. Prepare validation only;
+training images are neither downloaded nor extracted:
+
+```bash
+uv run --locked python scripts/data/setup_imagenet.py \
+  --archive /scratch/public/ImageNet/imagenet-object-localization-challenge.zip \
+  --data-dir "$CLIP_DATA_ROOT/imagenet" --workers 4
+```
+
+Labels come from the official per-image validation XML annotations. Preparation
+requires exactly 1,000 classes × 50 images, verifies complete image IDs, keeps
+original image bytes and writes native `val/<WordNet-synset>/` folders.
+`--skip-download` validates an already prepared directory; `--dry-run` changes nothing.
+
+Evaluate an immutable checkpoint separately from the active training job:
+
+```bash
+sbatch scripts/slurm/habrok_eval_imagenet.sbatch \
+  /scratch/$USER/clip/runs/cc12m-rn50-v2-s42/checkpoints/epoch_24.pt \
+  imagenet-rn50-s42-e24
+```
+
+The job uses **FP32**, batch 128, four workers and any one allocated CUDA GPU.
+Set `CLIP_PYTHON` to an existing tested environment and `CLIP_IMAGENET_VAL` for
+a different validation root. Native reports are saved under
+`/scratch/$USER/clip/evaluations/<name>/checkpoints/results.jsonl`. Epoch 24 is an
+interim checkpoint; it must not be presented as the final epoch-32 model.
+
 ## What the project adds to OpenCLIP
 
 - `train.py`: manifest inputs and the optional experimental dropout adapter.
@@ -188,13 +224,13 @@ uv run --locked python -m unittest discover -s tests -v
 CLIP_TEST_DEVICE=cuda uv run --locked python -m unittest discover -s tests -p test_evaluation.py -v
 ```
 
-**52 local tests passed**, including native TAR training/resume and both validation
+**54 local tests passed**, including native TAR training/resume and both validation
 paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain open.
 
 | Path | Purpose |
 | --- | --- |
 | `src/uncertainty_clip/` | Trainer adapter, evaluation, splits and experimental dropout |
-| `scripts/data/` | CC12M/COCO preparation; YFCC reference downloader; ImageNet placeholder |
+| `scripts/data/` | CC12M/COCO preparation; YFCC reference downloader; local ImageNet validation preparation |
 | `scripts/slurm/` | Reproducible dataset-preparation and baseline-training jobs |
 | `configs/` | Exact held-out shard selection/counts |
 | `tests/` | Local fixtures, native integration and CLI checks |

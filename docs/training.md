@@ -2,7 +2,9 @@
 
 Updated **19 December 2026** as `cc12m-rn50-baseline-v2` against OpenCLIP
 3.2.0 and PyTorch 2.8.0. This fixes a reproducible experiment, not a proven
-CC12M optimum or convergence guarantee. **No full pretraining has started.**
+CC12M optimum or convergence guarantee. **Seed 42 started on 19 December; 24
+epochs were saved at the 23 December check.** The active run uses frozen source
+`dbbc39b`; separate ImageNet evaluation does not modify that training job.
 
 Two ordinary RN50 models, seeds **42 and 43**, are confirmed. The third model
 remains undecided: the current MC Dropout variant is not selected for production.
@@ -262,3 +264,21 @@ This exercises CUDA/AMP with tiny CLIP; full RN50 GPU capacity and real local-TA
 throughput were measured in the earlier benchmark. It is not a full-corpus decode
 audit or a convergence test. Duplicate-image and CC12M/COCO overlap audits remain
 separate unresolved evaluation checks.
+
+## ImageNet paper-protocol comparison — 23 December
+
+Use native `open_clip_train.main` with `--resume epoch_24.pt --imagenet-val PATH`,
+no training input, RN50-quickgelu, FP32 and deterministic 224-pixel preprocessing.
+The 1,000 class names and all 80 prompt templates exactly match the historical
+OpenCLIP reference. Report zero-shot top-1/top-5 on the complete 50K ILSVRC2012
+validation set; no classifier fitting or ImageNet fine-tuning. The native evaluator
+averages normalized prompt embeddings and renormalizes each class prototype.
+
+The local-archive ImageNet preparer extracts only validation JPEGs, labels them
+from official CLS-LOC XML synsets, requires 1,000×50 images and preserves bytes.
+[Preparation and evaluation commands](../README.md#imagenet-zero-shot-evaluation),
+[native evaluator](https://github.com/mlfoundations/open_clip/blob/v3.2.0/src/open_clip_train/zero_shot.py),
+[historical reference](https://github.com/mlfoundations/open_clip/blob/v0.2-weights/src/training/zero_shot.py).
+
+An epoch-24 score is interim. Comparison to published YFCC/CC12M checkpoints matches
+the evaluation protocol, not necessarily training data recovery or optimization.
