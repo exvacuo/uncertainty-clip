@@ -222,8 +222,11 @@ Details and engineering evidence: [training audit](training.md),
   counts. Native model, classifier, loader and scoring loop are retained; the
   shared environment and active training were not modified.
 - **56 local tests** and two Hábrók compatibility checks passed. Retry **36093313**
-  is queued; no completed ImageNet accuracy is available yet. The latest scheduler
-  forecast is **23 December, 15:15 CET**, subject to change.
+  **completed** on a V100, 23 December 14:49–14:58 CET, in 9m20s.
+- Retrieved the result through permitted SFTP on 24 December during interactive
+  SSH maintenance: **ImageNet top-1 32.53%, top-5 60.59%**. Full 50K validation,
+  1,000 classes, 80 prompts; epoch 24, without ImageNet fine-tuning.
+  [Tracked report](assets/imagenet-epoch24.json). This is not a final epoch-32 score.
 - An additional-step capacity probe was refused by TaskProlog; the parent training
   job remained running and advancing. Evaluation stays in its independent queue.
 - Source: `93dc56b`; records under `runs/imagenet-check-20261223/` (ignored) and
@@ -238,7 +241,8 @@ Details and engineering evidence: [training audit](training.md),
 - [x] Define fixed CC12M holdout and Karpathy validation/test preparation.
 - [x] Generate CC12M/COCO manifests on Hábrók and pass remote CPU integration tests.
 - [x] Submit seed 42 with serial checkpoint continuation.
-- [ ] Confirm CUDA/AMP check and the first full-model updates when the GPU job starts.
+- [x] Confirm CUDA/AMP check and full-model updates (24 completed epochs observed).
+- [x] Complete paper-protocol ImageNet zero-shot evaluation of epoch 24.
 - [ ] Audit duplicate images across CC12M splits and overlap with evaluation images.
 - [ ] Compare ordinary RN50, existing spatial dropout and a smaller dropout intervention.
 - [x] Fix baseline v1 batch, accumulation, optimizer and warmup recipe.

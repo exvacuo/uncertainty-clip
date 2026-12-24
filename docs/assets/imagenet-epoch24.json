@@ -1,0 +1,30 @@
+{
+  "checkpoint_epoch": 24,
+  "seed": 42,
+  "model": "RN50-quickgelu",
+  "dataset": "ILSVRC2012 validation",
+  "images": 50000,
+  "classes": 1000,
+  "prompt_templates": 80,
+  "precision": "fp32",
+  "image_resolution": 224,
+  "batch_size": 128,
+  "workers": 4,
+  "zero_shot": true,
+  "finetuning": false,
+  "metrics": {
+    "imagenet-zeroshot-val-top1": 0.3253,
+    "imagenet-zeroshot-val-top5": 0.6059
+  },
+  "job_id": "36093313",
+  "job_state": "COMPLETED",
+  "started": "2026-12-23T14:49:29 CET",
+  "completed": "2026-12-23T14:58:49 CET",
+  "walltime_seconds": 560,
+  "gpu": "V100",
+  "evaluation_code_commit": "93dc56bbfb5bb948327a2c97dc34e56d239127b5",
+  "raw_metrics_sha256": "15b1770be00c7e5f0081f6750e8a3480a312aaaf68ab5f7bbd22a03585777c79",
+  "log_sha256": "615e064a15b4ea5f1ce33ef831cc572664b7e6c988ed7f011f71718216ebd0a7",
+  "remote_checkpoint": "/scratch/s5840767/clip/runs/cc12m-rn50-v2-s42/checkpoints/epoch_24.pt",
+  "note": "Interim checkpoint; native OpenCLIP protocol with process-scoped NumPy scalar compatibility fix. No final epoch-32 result."
+}

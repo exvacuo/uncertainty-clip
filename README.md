@@ -19,8 +19,9 @@ data, defines held-out splits and evaluates retrieval.
   24/32 epochs were saved and epoch 25 was advancing. Automatic 23-hour checkpoint
   continuation has completed three chunks successfully; no seed-43 training started.
 - **Evaluation:** latest completed COCO validation R@1 is **34.18% / 22.35%**,
-  image→text / text→image, at epoch 24. Native ImageNet zero-shot evaluation is
-  being prepared separately; these COCO numbers are not ImageNet accuracy.
+  image→text / text→image, at epoch 24. **ImageNet zero-shot at epoch 24:
+  32.53% top-1 / 60.59% top-5**, on the full 50K validation set with 80 prompts.
+  [Verified report](docs/assets/imagenet-epoch24.json); final epoch 32 is not evaluated yet.
 - **MC dropout is experimental.** Our RN50 modification hurt COCO accuracy;
   neither its full-scale training recipe nor transferable calibration is validated.
 
