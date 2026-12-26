@@ -232,6 +232,16 @@ Details and engineering evidence: [training audit](training.md),
 - Source: `93dc56b`; records under `runs/imagenet-check-20261223/` (ignored) and
   `/scratch/s5840767/clip/jobs/imagenet-e24-20261223-retry` on Hábrók.
 
+## Seed 42 completed — verified 26 December
+
+- Final continuation **36102798 completed** on 25 December at 05:54 CET.
+  All **32 epochs** and `epoch_32.pt` are saved; verified through permitted SFTP.
+- Epoch-32 COCO validation R@1: **33.90% image→text / 23.88% text→image**.
+  Full-batch CC12M held-out loss **0.968**, worse than epoch 24's 0.842.
+- [Complete validation history](assets/cc12m-seed42-results.json). Final ImageNet
+  and COCO test evaluation are not completed; ImageNet 32.53% belongs to epoch 24.
+- Seed 43 and the experimental MC model have not been trained by this submission.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.

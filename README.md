@@ -4,7 +4,7 @@ Research on image–text and zero-shot uncertainty using independent CLIP models
 and Monte Carlo dropout. Training uses **native OpenCLIP**; project code prepares
 data, defines held-out splits and evaluates retrieval.
 
-## Current status — 23 December 2026
+## Current status — 26 December 2026
 
 - **Configured baseline:** `RN50-quickgelu`, trained from scratch on CC12M. Two
   ordinary runs use seeds **42/43**. The intended third model is undecided.
@@ -15,13 +15,14 @@ data, defines held-out splits and evaluates retrieval.
   on Hábrók. [Exact holdout](configs/cc12m-holdout.json).
 - **Validation:** held-out CC12M contrastive loss and COCO Karpathy all-caption
   retrieval each epoch. COCO test is excluded from training monitoring.
-- **Seed 42 is training:** current job **36069177** on Hábrók. At the latest check,
-  24/32 epochs were saved and epoch 25 was advancing. Automatic 23-hour checkpoint
-  continuation has completed three chunks successfully; no seed-43 training started.
-- **Evaluation:** latest completed COCO validation R@1 is **34.18% / 22.35%**,
-  image→text / text→image, at epoch 24. **ImageNet zero-shot at epoch 24:
-  32.53% top-1 / 60.59% top-5**, on the full 50K validation set with 80 prompts.
-  [Verified report](docs/assets/imagenet-epoch24.json); final epoch 32 is not evaluated yet.
+- **Seed 42 finished all 32 epochs** on 25 December at 05:54 CET (final job
+  **36102798**, verified 26 December through SFTP). `epoch_32.pt` is saved.
+  Seed 43 has not been started by this submission.
+- **Epoch-32 COCO validation R@1:** **33.90% / 23.88%**, image→text / text→image.
+  [Full training results](docs/assets/cc12m-seed42-results.json).
+- **ImageNet at epoch 24:** **32.53% top-1 / 60.59% top-5** on the full 50K set
+  with 80 prompts. [Verified report](docs/assets/imagenet-epoch24.json).
+  Epoch 32 has not yet been evaluated on ImageNet or the COCO test split.
 - **MC dropout is experimental.** Our RN50 modification hurt COCO accuracy;
   neither its full-scale training recipe nor transferable calibration is validated.
 
