@@ -229,8 +229,8 @@ uv run --locked python -m unittest discover -s tests -v
 CLIP_TEST_DEVICE=cuda uv run --locked python -m unittest discover -s tests -p test_evaluation.py -v
 ```
 
-**56 local tests passed**, including native TAR training/resume and both validation
-paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain open.
+**61 local tests passed**, including native TAR training/resume, both validation
+paths, matched continuation initialization and MC inference with frozen buffers. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain open.
 
 | Path | Purpose |
 | --- | --- |
@@ -245,5 +245,5 @@ paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain o
 - [Dataset comparison](docs/dataset-comparison.md): sources, published results and suitability.
 - [WebDataset](docs/webdataset.md): TAR storage, loading and hosting findings.
 - [MC Dropout](docs/mc-dropout.md): architecture, literature and experimental results.
-- [Uncertainty evaluation](docs/uncertainty-evaluation.md): matched controls, metrics and criteria for promoting an MC method.
+- [Uncertainty evaluation](docs/uncertainty-evaluation.md): implemented matched feature-dropout pilot, ImageNet MC evaluator, metrics and launch commands.
 - [Progress](docs/progress.md): research history, decisions, completed work and blockers.

@@ -35,7 +35,7 @@ def mc_dropout(model):
     """Enable configured visual dropout while keeping all BatchNorm frozen."""
     modules = list(model.modules())
     modes = [module.training for module in modules]
-    dropout = [module for module in model.visual.modules() if isinstance(module, nn.Dropout2d)]
+    dropout = [module for module in model.visual.modules() if isinstance(module, (nn.Dropout, nn.Dropout2d))]
     if not dropout:
         raise ValueError("Configure the trained visual dropout before MC inference.")
     try:
@@ -46,3 +46,16 @@ def mc_dropout(model):
     finally:
         for module, mode in zip(modules, modes):
             module.training = mode
+
+
+def configure_feature_dropout(model, probability):
+    """Experimental elementwise dropout after visual pooling, before CLIP normalization."""
+    if not 0 <= probability < 1:
+        raise ValueError('Dropout probability must be in [0, 1).')
+    if not isinstance(model.visual, ModifiedResNet):
+        raise ValueError('Feature MC dropout requires OpenCLIP ModifiedResNet.')
+    if hasattr(model.visual, 'mc_feature_dropout'):
+        raise ValueError('Visual feature dropout is already configured.')
+    model.visual.add_module('mc_feature_dropout', nn.Dropout(probability))
+    model.visual.register_forward_hook(lambda visual, inputs, output: visual.mc_feature_dropout(output))
+    return ['visual.mc_feature_dropout']

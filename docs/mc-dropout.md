@@ -2,6 +2,11 @@
 
 Updated 18 December 2026. **Status: not selected for production; third model undecided.** **Our current RN50 dropout recipe reduced retrieval accuracy. Increasing inference from 20 to 100 passes recovered little of the gap. This is a result about one recipe, not evidence that MC Dropout must reduce accuracy or cannot work for CLIP.** The next step is a controlled architecture comparison before committing to full CC12M training.
 
+The [matched feature-dropout pilot](uncertainty-evaluation.md#implemented-pilot-v1)
+is now implemented but not run. It uses a single post-pooling feature dropout
+site and local-checkpoint continuation; the historical results below describe
+the separate 51-site spatial recipe. Neither candidate is validated for production.
+
 ## What MC Dropout estimates
 
 - During training, dropout randomly removes activations and rescales surviving ones. The weights learn while exposed to these masks.

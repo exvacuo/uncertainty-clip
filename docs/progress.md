@@ -255,6 +255,26 @@ Details and engineering evidence: [training audit](training.md),
 - [Protocol](uncertainty-evaluation.md). No training recipe, architecture, optimizer
   or running job was changed.
 
+## Matched RN50 feature-dropout pilot implemented
+
+- Added a reproducible continuation pilot from seed 42's epoch-32 checkpoint:
+  ordinary control versus one elementwise dropout layer after image pooling and
+  projection, before feature normalization. Probability 0.1; text dropout disabled.
+- Both conditions use fresh native OpenCLIP optimizers, the same 100 training TARs
+  selected with seed 2027, two epochs, physical batch 1024, AMP, learning rate
+  1e-5 and 100 warmup steps. Held-out shards are excluded. This is a fine-tuning
+  experiment, not a validated from-scratch MC recipe.
+- Added ImageNet evaluation of the original checkpoint, continued control,
+  dropout-disabled candidate and 20-pass MC candidate. Reports include accuracy,
+  NLL, Brier, ECE, error detection, risk–coverage, reliability bins, paired image
+  bootstrap intervals and inference time. No calibration fitting is performed.
+- All **61 local tests pass**, including native continuation from identical weights
+  with empty optimizer states, stochastic inference, frozen BatchNorm buffers,
+  tied-score metrics and the pilot dry run. Slurm shell syntax passes.
+- **Not submitted:** Hábrók currently disables interactive SSH/job submission for
+  urgent security maintenance. File transfer alone cannot launch the pilot.
+- [Recipe and commands](uncertainty-evaluation.md#implemented-pilot-v1).
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.
