@@ -242,6 +242,19 @@ Details and engineering evidence: [training audit](training.md),
   and COCO test evaluation are not completed; ImageNet 32.53% belongs to epoch 24.
 - Seed 43 and the experimental MC model have not been trained by this submission.
 
+## Next MC experiment — protocol prepared
+
+- Reviewed the existing 51-site spatial-dropout implementation and earlier quality
+  degradation; it remains experimental and no full MC run has been launched.
+- Added an architecture-independent evaluation protocol with ordinary-confidence
+  controls, deterministic versus MC inference, error detection, selective risk,
+  probability scoring, sampling cost and held-out transfer checks.
+- Model route remains to be chosen: a matched RN50 training pilot or reproduction
+  of pretrained ViT MC inference. A strong-baseline continuation pilot would need
+  explicit support because the current MC adapter rejects pretrained initialization.
+- [Protocol](uncertainty-evaluation.md). No training recipe, architecture, optimizer
+  or running job was changed.
+
 ## Next steps
 
 - [x] Select the pinned source/destination and submit the CC12M download job.

@@ -245,4 +245,5 @@ paths. Full-corpus duplicate-image checks and CC12M/COCO overlap audits remain o
 - [Dataset comparison](docs/dataset-comparison.md): sources, published results and suitability.
 - [WebDataset](docs/webdataset.md): TAR storage, loading and hosting findings.
 - [MC Dropout](docs/mc-dropout.md): architecture, literature and experimental results.
+- [Uncertainty evaluation](docs/uncertainty-evaluation.md): matched controls, metrics and criteria for promoting an MC method.
 - [Progress](docs/progress.md): research history, decisions, completed work and blockers.
